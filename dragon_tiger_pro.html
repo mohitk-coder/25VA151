@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🐉 Dragon Tiger Pro — Probability Analyzer</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #0d0d1a;
+            color: #e0d0f0;
+            min-height: 100vh;
+            padding: 16px;
+        }
+        .container { max-width: 1300px; margin: 0 auto; }
+        
+        /* Header */
+        .header {
+            text-align: center;
+            padding: 20px 0 10px;
+            background: linear-gradient(180deg, #1a0a2e 0%, #0d0d1a 100%);
+            border-bottom: 1px solid #2a1a4e;
+            margin-bottom: 20px;
+        }
+        .header h1 {
+            font-size: 2.8rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #ff4444 0%, #f7c948 40%, #4488ff 70%, #44ff88 100%);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 2px;
+        }
+        .header .sub {
+            color: #6a4a8a;
+            font-size: 1rem;
+            margin-top: 4px;
+            letter-spacing: 4px;
+        }
+
+        /* Stats Row */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: linear-gradient(145deg, #1a0f2e, #120a20);
+            border: 1px solid #2a1a4e;
+            border-radius: 12px;
+            padding: 16px 12px;
+            text-align: center;
+        }
+        .stat-card .stat-label { font-size: 0.75rem; color: #6a4a8a; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-card .stat-value { font-size: 1.6rem; font-weight: 700; margin: 4px 0; }
+        .stat-card .stat-sub { font-size: 0.75rem; color: #4a3a6a; }
+        .stat-card.dragon .stat-value { color: #ff4444; }
+        .stat-card.tiger .stat-value { color: #4488ff; }
+        .stat-card.tie .stat-value { color: #f7c948; }
+        .stat-card.cards .stat-value { color: #44ff88; }
+        .stat-card.streak .stat-value { color: #ff8844; }
+        .stat-card.edge .stat-value { color: #ff44ff; }
+
+        /* Layout */
+        .grid-2col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .panel {
+            background: linear-gradient(145deg, #1a0f2e, #120a20);
+            border: 1px solid #2a1a4e;
+            border-radius: 12px;
+            padding: 20px;
+        }
+        .panel h2 {
+            font-size: 1.1rem;
+            color: #f7c948;
+            margin-bottom: 14px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #2a1a4e;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .panel h2 .badge {
+            font-size: 0.65rem;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: #2a1a4e;
+            color: #8a6aaa;
+        }
+
+        /* Card Grid */
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(13, 1fr);
+            gap: 4px;
+            margin-bottom: 12px;
+        }
+        .card-grid .header-cell {
+            text-align: center;
+            font-weight: 700;
+            font-size: 0.7rem;
+            color: #4a3a6a;
+            padding: 2px;
+        }
+        .suit-row {
+            display: contents;
+        }
+        .card-cell {
+            background: #120a20;
+            border: 1px solid #2a1a4e;
+            border-radius: 4px;
+            padding: 4px 2px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.15s;
+            user-select: none;
+            font-size: 0.7rem;
+            position: relative;
+        }
+        .card-cell:hover { border-color: #4a3a6a; }
+        .card-cell .card-rank { font-weight: 700; font-size: 0.8rem; }
+        .card-cell .card-suit { font-size: 0.65rem; }
+        .card-cell .card-cnt { font-size: 0.6rem; color: #4a3a6a; }
+        .card-cell.removed { opacity: 0.2; background: #08040e; border-color: #1a0a2e; cursor: default; }
+        .card-cell.removed:hover { border-color: #1a0a2e; }
+        .card-cell .bar {
+            height: 2px;
+            border-radius: 1px;
+            margin-top: 2px;
+            transition: width 0.2s;
+        }
+
+        .suit-spade .card-rank { color: #aabbcc; }
+        .suit-heart .card-rank, .suit-heart .card-suit { color: #ff4444; }
+        .suit-club .card-rank, .suit-club .card-suit { color: #44ff88; }
+        .suit-diamond .card-rank, .suit-diamond .card-suit { color: #4488ff; }
+        .suit-spade .card-suit { color: #8899aa; }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: center;
+            margin: 12px 0;
+        }
+        .controls button, .controls select, .controls input {
+            padding: 6px 14px;
+            border: 1px solid #2a1a4e;
+            border-radius: 6px;
+            background: #1a0f2e;
+            color: #c0b0d0;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .controls button:hover { background: #2a1a4e; }
+        .controls .btn-dragon { background: #882222; border-color: #ff4444; color: #ff6666; }
+        .controls .btn-dragon:hover { background: #aa3333; }
+        .controls .btn-tiger { background: #222288; border-color: #4488ff; color: #6699ff; }
+        .controls .btn-tiger:hover { background: #3333aa; }
+        .controls .btn-tie { background: #887722; border-color: #f7c948; color: #f7c948; }
+        .controls .btn-tie:hover { background: #aa9933; }
+        .controls .btn-reset { background: #442222; border-color: #cc3344; color: #ff6677; }
+        .controls .btn-reset:hover { background: #663333; }
+        .controls .btn-clear { background: #2a1a4e; border-color: #4a2a6e; }
+        .controls .num-input { width: 60px; text-align: center; }
+        .controls label { color: #6a4a8a; font-size: 0.8rem; }
+
+        /* Bars */
+        .prob-bars { margin: 10px 0; }
+        .prob-bar-row { margin-bottom: 8px; }
+        .prob-bar-row .prob-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            margin-bottom: 2px;
+        }
+        .prob-bar-row .prob-label .name { font-weight: 600; }
+        .prob-bar-track {
+            height: 24px;
+            background: #0a0510;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+        }
+        .prob-bar-fill {
+            height: 100%;
+            border-radius: 12px;
+            transition: width 0.4s ease;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 8px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #fff;
+            min-width: 40px;
+        }
+        .prob-bar-fill.bar-dragon { background: linear-gradient(90deg, #cc2222, #ff4444); }
+        .prob-bar-fill.bar-tiger { background: linear-gradient(90deg, #2266cc, #4488ff); }
+        .prob-bar-fill.bar-tie { background: linear-gradient(90deg, #c4a530, #f7c948); }
+
+        /* Recommendation */
+        .rec-box {
+            background: linear-gradient(135deg, rgba(255,68,68,0.08), rgba(68,136,255,0.08));
+            border: 2px solid #2a1a4e;
+            border-radius: 14px;
+            padding: 18px 24px;
+            text-align: center;
+            margin-bottom: 20px;
+            transition: border-color 0.3s;
+        }
+        .rec-box.has-recommendation { border-color: #f7c948; }
+        .rec-box .rec-label { font-size: 0.75rem; color: #6a4a8a; text-transform: uppercase; letter-spacing: 2px; }
+        .rec-box .rec-value { font-size: 2.2rem; font-weight: 800; margin: 6px 0; }
+        .rec-box .rec-detail { font-size: 0.9rem; color: #a080c0; }
+        .rec-box .rec-edge { font-size: 1rem; font-weight: 600; margin-top: 4px; }
+        .rec-box .rec-edge.positive { color: #44ff88; }
+        .rec-box .rec-edge.negative { color: #ff4444; }
+
+        /* Suit distribution */
+        .suit-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+        .suit-box {
+            background: #0a0510;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+        }
+        .suit-box .suit-icon { font-size: 1.4rem; }
+        .suit-box .suit-pct { font-size: 1.1rem; font-weight: 700; margin: 4px 0; }
+        .suit-box .suit-rem { font-size: 0.65rem; color: #4a3a6a; }
+        .suit-box.s-spade .suit-icon { color: #aabbcc; }
+        .suit-box.s-heart .suit-icon { color: #ff4444; }
+        .suit-box.s-club .suit-icon { color: #44ff88; }
+        .suit-box.s-diamond .suit-icon { color: #4488ff; }
+
+        /* History */
+        .history-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 10px 0;
+            min-height: 40px;
+        }
+        .history-chip {
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .history-chip.dragon { background: rgba(255,68,68,0.2); color: #ff6666; border: 1px solid rgba(255,68,68,0.3); }
+        .history-chip.tiger { background: rgba(68,136,255,0.2); color: #6699ff; border: 1px solid rgba(68,136,255,0.3); }
+        .history-chip.tie { background: rgba(247,201,72,0.2); color: #f7c948; border: 1px solid rgba(247,201,72,0.3); }
+
+        .roadmap { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 8px; }
+        .roadmap-dot {
+            width: 22px; height: 22px;
+            border-radius: 3px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.6rem; font-weight: 700;
+        }
+        .roadmap-dot.r-dragon { background: #ff4444; color: #fff; }
+        .roadmap-dot.r-tiger { background: #4488ff; color: #fff; }
+        .roadmap-dot.r-tie { background: #f7c948; color: #1a0a2e; }
+
+        /* Table for detailed view */
+        .detail-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+            font-size: 0.8rem;
+        }
+        .detail-table th {
+            background: #0a0510;
+            color: #6a4a8a;
+            padding: 6px 8px;
+            text-align: center;
+            border: 1px solid #1a0a2e;
+        }
+        .detail-table td {
+            padding: 5px 8px;
+            text-align: center;
+            border: 1px solid #1a0a2e;
+        }
+        .detail-table tr:hover td { background: rgba(42,26,78,0.3); }
+
+        .empty-state { color: #4a3a6a; font-size: 0.85rem; padding: 20px; text-align: center; }
+
+        /* Tab buttons */
+        .tab-row {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+        .tab-btn {
+            padding: 6px 16px;
+            border: 1px solid #2a1a4e;
+            border-radius: 6px;
+            background: transparent;
+            color: #6a4a8a;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+        .tab-btn.active { background: #2a1a4e; color: #f7c948; border-color: #f7c948; }
+        .tab-btn:hover { color: #a080c0; }
+
+        .footer {
+            text-align: center;
+            color: #2a1a4e;
+            font-size: 0.7rem;
+            padding: 20px 0;
+            border-top: 1px solid #1a0a2e;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .stats-row { grid-template-columns: repeat(3, 1fr); }
+            .grid-2col { grid-template-columns: 1fr; }
+            .card-grid { grid-template-columns: repeat(13, 1fr); }
+        }
+        @media (max-width: 600px) {
+            .stats-row { grid-template-columns: repeat(2, 1fr); }
+            .header h1 { font-size: 1.8rem; }
+        }
+
+        /* Bead Road / Big Road style patterns */
+        .pattern-box {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 2px;
+            margin: 8px 0;
+        }
+        .pattern-cell {
+            width: 100%;
+            aspect-ratio: 1;
+            border-radius: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.55rem;
+            font-weight: 700;
+        }
+        .pattern-cell.p-dragon { background: #cc2222; color: #fff; }
+        .pattern-cell.p-tiger { background: #2266cc; color: #fff; }
+        .pattern-cell.p-tie { background: #c4a530; color: #1a0a2e; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🐉 vs 🐅</h1>
+        <div class="sub">DRAGON TIGER · PROBABILITY ANALYZER</div>
+    </div>
+
+    <!-- Stats Overview -->
+    <div class="stats-row">
+        <div class="stat-card dragon">
+            <div class="stat-label">🐉 Dragon Win</div>
+            <div class="stat-value" id="dWinPct">46.27%</div>
+            <div class="stat-sub" id="dWinDesc">Even money</div>
+        </div>
+        <div class="stat-card tiger">
+            <div class="stat-label">🐅 Tiger Win</div>
+            <div class="stat-value" id="tWinPct">46.27%</div>
+            <div class="stat-sub" id="tWinDesc">Even money</div>
+        </div>
+        <div class="stat-card tie">
+            <div class="stat-label">🤝 Tie</div>
+            <div class="stat-value" id="tiePct">7.46%</div>
+            <div class="stat-sub" id="tieDesc">Pays 8:1</div>
+        </div>
+        <div class="stat-card cards">
+            <div class="stat-label">🃏 Remaining</div>
+            <div class="stat-value" id="cardsRem">312</div>
+            <div class="stat-sub" id="decksInfo">6 Decks</div>
+        </div>
+        <div class="stat-card streak">
+            <div class="stat-label">📈 Current Streak</div>
+            <div class="stat-value" id="streakVal">-</div>
+            <div class="stat-sub" id="streakSide">No streak</div>
+        </div>
+        <div class="stat-card edge">
+            <div class="stat-label">⚖️ Player Edge</div>
+            <div class="stat-value" id="playerEdge">-3.73%</div>
+            <div class="stat-sub" id="edgeDesc">House edge</div>
+        </div>
+    </div>
+
+    <!-- Recommendation Box -->
+    <div class="rec-box" id="recBox">
+        <div class="rec-label">🏆 RECOMMENDED BET</div>
+        <div class="rec-value" id="recValue" style="color:#f7c948;">🐉 Dragon</div>
+        <div class="rec-detail" id="recDetail">Dragon has highest win probability</div>
+        <div class="rec-edge" id="recEdge">Click cards to track</div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="grid-2col">
+        <!-- Card Counter -->
+        <div class="panel">
+            <h2>🃏 Card Counter <span class="badge">Click to remove · Right-click to restore</span></h2>
+            <div class="controls">
+                <label>Decks:</label>
+                <input type="number" id="deckInput" class="num-input" value="6" min="1" max="8">
+                <button onclick="resetShoe()" class="btn-reset">🔄 Reset</button>
+                <button onclick="fullReset()" class="btn-clear">🆕 New Shoe</button>
+            </div>
+            
+            <div class="tab-row">
+                <button class="tab-btn active" onclick="switchCardView('grid')" id="tabGrid">📊 Grid</button>
+                <button class="tab-btn" onclick="switchCardView('list')" id="tabList">📋 List</button>
+            </div>
+
+            <div id="cardGridView">
+                <div class="card-grid" id="cardGrid"></div>
+            </div>
+            <div id="cardListView" style="display:none;">
+                <table class="detail-table" id="cardTable"></table>
+            </div>
+
+            <div class="controls">
+                <span style="color:#4a3a6a; font-size:0.7rem;">🖱 Click = remove 1 card · Right-click = restore 1 card</span>
+            </div>
+            <div class="controls">
+                <button onclick="removeRandomCard()" style="background:#442222;color:#ff6677;">🎲 Remove Random</button>
+                <button onclick="removeRandomSuitCard()" style="background:#224422;color:#66ff88;">♠ Remove Random Suit</button>
+            </div>
+        </div>
+
+        <!-- Probabilities -->
+        <div class="panel">
+            <h2>📊 Next Hand Probabilities</h2>
+            <div class="prob-bars">
+                <div class="prob-bar-row">
+                    <div class="prob-label">
+                        <span class="name" style="color:#ff4444;">🐉 Dragon Wins</span>
+                        <span id="dBarLabel">46.27%</span>
+                    </div>
+                    <div class="prob-bar-track">
+                        <div class="prob-bar-fill bar-dragon" id="dBar" style="width:46.27%">46.3%</div>
+                    </div>
+                </div>
+                <div class="prob-bar-row">
+                    <div class="prob-label">
+                        <span class="name" style="color:#4488ff;">🐅 Tiger Wins</span>
+                        <span id="tBarLabel">46.27%</span>
+                    </div>
+                    <div class="prob-bar-track">
+                        <div class="prob-bar-fill bar-tiger" id="tBar" style="width:46.27%">46.3%</div>
+                    </div>
+                </div>
+                <div class="prob-bar-row">
+                    <div class="prob-label">
+                        <span class="name" style="color:#f7c948;">🤝 Tie</span>
+                        <span id="tieBarLabel">7.46%</span>
+                    </div>
+                    <div class="prob-bar-track">
+                        <div class="prob-bar-fill bar-tie" id="tieBar" style="width:7.46%">7.5%</div>
+                    </div>
+                </div>
+            </div>
+
+            <h2 style="margin-top:16px;">♠ Suit Distribution (Next Card)</h2>
+            <div class="suit-grid" id="suitGrid"></div>
+
+            <h2 style="margin-top:16px;">📈 Rank Distribution</h2>
+            <div id="rankChart"></div>
+        </div>
+    </div>
+
+    <!-- History -->
+    <div class="panel" style="margin-bottom:20px;">
+        <h2>📜 Game History</h2>
+        <div class="controls">
+            <button onclick="addResult('dragon')" class="btn-dragon">🐉 Dragon Win</button>
+            <button onclick="addResult('tiger')" class="btn-tiger">🐅 Tiger Win</button>
+            <button onclick="addResult('tie')" class="btn-tie">🤝 Tie</button>
+            <button onclick="clearHistory()" class="btn-reset">🗑 Clear</button>
+        </div>
+        <div class="history-list" id="historyList">
+            <div class="empty-state">No results yet. Add results manually or they update automatically as you track cards.</div>
+        </div>
+        <div class="roadmap" id="roadmap"></div>
+    </div>
+
+    <div class="footer">
+        ⚡ Dragon Tiger Pro Analyzer v2.0 · For educational purposes only · All probabilities are calculated based on remaining cards
+    </div>
+</div>
+
+<script>
+    // =======================================================
+    // DRAGON TIGER PROBABILITY ENGINE
+    // =======================================================
+
+    const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const RANK_VALUES = { A:1, '2':2, '3':3, '4':4, '5':5, '6':6, '7':7, '8':8, '9':9, '10':10, J:11, Q:12, K:13 };
+    const RANK_DISPLAY = { A:'A', '2':'2', '3':'3', '4':'4', '5':'5', '6':'6', '7':'7', '8':'8', '9':'9', '10':'10', J:'J', Q:'Q', K:'K' };
+    const SUITS = ['spade', 'heart', 'club', 'diamond'];
+    const SUIT_SYMBOLS = { spade:'♠', heart:'♥', club:'♣', diamond:'♦' };
+    const SUIT_COLORS = { spade:'#aabbcc', heart:'#ff4444', club:'#44ff88', diamond:'#4488ff' };
+
+    // State: cardCounts[suit][rank] = number remaining
+    let state = {
+        decks: 6,
+        cardCounts: {},  // { spade: {A: 6, '2': 6, ...}, heart: {...}, ... }
+        totalCards: 312,
+        removedCards: 0,
+        history: [] // 'dragon' | 'tiger' | 'tie'
+    };
+
+    function initShoe(decks) {
+        state.decks = decks;
+        state.removedCards = 0;
+        state.cardCounts = {};
+        for (let suit of SUITS) {
+            state.cardCounts[suit] = {};
+            for (let rank of RANKS) {
+                state.cardCounts[suit][rank] = decks; // each suit has `decks` copies of each rank
+            }
+        }
+        state.totalCards = 52 * decks;
+        renderAll();
+    }
+
+    function getTotalRemaining() {
+        let total = 0;
+        for (let suit of SUITS)
+            for (let rank of RANKS)
+                total += state.cardCounts[suit][rank];
+        return total;
+    }
+
+    function getRankTotal(rank) {
+        let total = 0;
+        for (let suit of SUITS) total += state.cardCounts[suit][rank];
+        return total;
+    }
+
+    function getSuitTotal(suit) {
+        let total = 0;
+        for (let rank of RANKS) total += state.cardCounts[suit][rank];
+        return total;
+    }
+
+    function removeOneCard(suit, rank) {
+        if (state.cardCounts[suit][rank] > 0) {
+            state.cardCounts[suit][rank]--;
+            state.removedCards++;
+            return true;
+        }
+        return false;
+    }
+
+    function addOneCard(suit, rank) {
+        if (state.cardCounts[suit][rank] < state.decks) {
+            state.cardCounts[suit][rank]++;
+            state.removedCards--;
+            return true;
+        }
+        return false;
+    }
+
+    function removeRandomCard() {
+        let available = [];
+        for (let suit of SUITS)
+            for (let rank of RANKS)
+                if (state.cardCounts[suit][rank] > 0)
+                    available.push({suit, rank});
+        if (available.length === 0) return;
+        let pick = available[Math.floor(Math.random() * available.length)];
+        removeOneCard(pick.suit, pick.rank);
+        renderAll();
+    }
+
+    function removeRandomSuitCard() {
+        let available = [];
+        for (let suit of SUITS)
+            for (let rank of RANKS)
+                if (state.cardCounts[suit][rank] > 0)
+                    available.push({suit, rank});
+        if (available.length === 0) return;
+        // Pick a suit-biased random
+        let suit = SUITS[Math.floor(Math.random() * 4)];
+        let availSuit = available.filter(a => a.suit === suit);
+        if (availSuit.length === 0) availSuit = available;
+        let pick = availSuit[Math.floor(Math.random() * availSuit.length)];
+        removeOneCard(pick.suit, pick.rank);
+        renderAll();
+    }
+
+    // =======================================================
+    // PROBABILITY CALCULATION
+    // =======================================================
+
+    function calculateProbs() {
+        let totalRemaining = getTotalRemaining();
+        if (totalRemaining < 2) return { dragon:0, tiger:0, tie:0 };
+
+        // We'll compute:
+        // P(Dragon wins) = sum_{r1 > r2} P(Dragon=r1) * P(Tiger=r2 | Dragon=r1)
+        // where P(Dragon=r1) = count(r1) / total
+        // P(Tiger=r2 | Dragon=r1) = (count(r2) - (r1==r2 ? 1 : 0)) / (total - 1)
+
+        let rankTotals = {};
+        for (let rank of RANKS) rankTotals[rank] = getRankTotal(rank);
+
+        let probD = 0, probT = 0, probTie = 0;
+
+        for (let r1 of RANKS) {
+            let v1 = RANK_VALUES[r1];
+            let c1 = rankTotals[r1];
+            if (c1 <= 0) continue;
+            let pDragon = c1 / totalRemaining;
+
+            let rem = totalRemaining - 1;
+            for (let r2 of RANKS) {
+                let v2 = RANK_VALUES[r2];
+                let c2 = rankTotals[r2] - (r1 === r2 ? 1 : 0);
+                if (c2 <= 0) continue;
+                let pTigerGiven = c2 / rem;
+                let joint = pDragon * pTigerGiven;
+
+                if (v1 > v2) probD += joint;
+                else if (v2 > v1) probT += joint;
+                else probTie += joint;
+            }
+        }
+
+        return { dragon: probD, tiger: probT, tie: probTie, total: totalRemaining };
+    }
+
+    function getSuitProbs() {
+        let total = getTotalRemaining();
+        let probs = {};
+        for (let suit of SUITS) {
+            let cnt = getSuitTotal(suit);
+            probs[suit] = { count: cnt, pct: total > 0 ? (cnt / total) * 100 : 0 };
+        }
+        return probs;
+    }
+
+    function getRankProbs() {
+        let total = getTotalRemaining();
+        let probs = {};
+        for (let rank of RANKS) {
+            let cnt = getRankTotal(rank);
+            probs[rank] = { count: cnt, pct: total > 0 ? (cnt / total) * 100 : 0 };
+        }
+        return probs;
+    }
+
+    // =======================================================
+    // RENDER FUNCTIONS
+    // =======================================================
+
+    function renderAll() {
+        renderCardGrid();
+        renderCardTable();
+        renderProbabilities();
+        renderSuits();
+        renderRankChart();
+        renderHistory();
+    }
+
+    function renderCardGrid() {
+        let grid = document.getElementById('cardGrid');
+        grid.innerHTML = '';
+
+        // Header row
+        for (let rank of RANKS) {
+            let h = document.createElement('div');
+            h.className = 'header-cell';
+            h.textContent = rank;
+            grid.appendChild(h);
+        }
+
+        for (let suit of SUITS) {
+            for (let rank of RANKS) {
+                let cnt = state.cardCounts[suit][rank];
+                let maxCnt = state.decks;
+                let pct = (cnt / maxCnt) * 100;
+                let cell = document.createElement('div');
+                cell.className = 'card-cell suit-' + suit + (cnt <= 0 ? ' removed' : '');
+                cell.innerHTML = `
+                    <div class="card-rank">${rank}</div>
+                    <div class="card-suit">${SUIT_SYMBOLS[suit]}</div>
+                    <div class="card-cnt">${cnt}</div>
+                    <div class="bar" style="width:${pct}%;background:${SUIT_COLORS[suit]}"></div>
+                `;
+                cell.onclick = () => {
+                    if (cnt > 0) {
+                        removeOneCard(suit, rank);
+                        renderAll();
+                    }
+                };
+                cell.oncontextmenu = (e) => {
+                    e.preventDefault();
+                    if (cnt < maxCnt) {
+                        addOneCard(suit, rank);
+                        renderAll();
+                    }
+                };
+                grid.appendChild(cell);
+            }
+        }
+    }
+
+    function renderCardTable() {
+        let table = document.getElementById('cardTable');
+        let html = '<tr><th>Suit</th>';
+        for (let rank of RANKS) html += `<th>${rank}</th>`;
+        html += '<th>Total</th></tr>';
+
+        for (let suit of SUITS) {
+            html += `<tr><td style="color:${SUIT_COLORS[suit]};font-weight:700;">${SUIT_SYMBOLS[suit]}</td>`;
+            let rowTotal = 0;
+            for (let rank of RANKS) {
+                let c = state.cardCounts[suit][rank];
+                rowTotal += c;
+                let cls = c <= 0 ? 'style="color:#333;"' : '';
+                html += `<td ${cls}>${c}</td>`;
+            }
+            html += `<td style="font-weight:700;color:${SUIT_COLORS[suit]}">${rowTotal}</td></tr>`;
+        }
+
+        // Totals row
+        html += '<tr><td style="font-weight:700;">📊</td>';
+        let grandTotal = 0;
+        for (let rank of RANKS) {
+            let t = getRankTotal(rank);
+            grandTotal += t;
+            html += `<td style="font-weight:700;">${t}</td>`;
+        }
+        html += `<td style="font-weight:700;color:#f7c948;">${grandTotal}</td></tr>`;
+        table.innerHTML = html;
+    }
+
+    function renderProbabilities() {
+        let probs = calculateProbs();
+        let dp = probs.dragon * 100;
+        let tp = probs.tiger * 100;
+        let tip = probs.tie * 100;
+        let total = probs.total;
+
+        document.getElementById('dWinPct').textContent = dp.toFixed(2) + '%';
+        document.getElementById('tWinPct').textContent = tp.toFixed(2) + '%';
+        document.getElementById('tiePct').textContent = tip.toFixed(2) + '%';
+        document.getElementById('cardsRem').textContent = total;
+
+        let deckInfo = state.decks + ' Decks · ' + state.removedCards + ' dealt';
+        document.getElementById('decksInfo').textContent = deckInfo;
+
+        document.getElementById('dBarLabel').textContent = dp.toFixed(2) + '%';
+        document.getElementById('tBarLabel').textContent = tp.toFixed(2) + '%';
+        document.getElementById('tieBarLabel').textContent = tip.toFixed(2) + '%';
+
+        document.getElementById('dBar').style.width = Math.max(dp, 5) + '%';
+        document.getElementById('dBar').textContent = dp.toFixed(1) + '%';
+        document.getElementById('tBar').style.width = Math.max(tp, 5) + '%';
+        document.getElementById('tBar').textContent = tp.toFixed(1) + '%';
+        document.getElementById('tieBar').style.width = Math.max(tip, 5) + '%';
+        document.getElementById('tieBar').textContent = tip.toFixed(1) + '%';
+
+        // Player edge calculation (Dragon/Tiger pay 1:1, minus 5% commission or not)
+        // Standard Dragon Tiger: Dragon/Tiger pay even money, Tie pays 8:1
+        // We'll compute expected value for betting on the best option
+        let bestProb = Math.max(dp, tp, tip);
+        let bestBet = dp >= tp && dp >= tip ? 'dragon' : tp >= dp && tp >= tip ? 'tiger' : 'tie';
+        
+        let recEl = document.getElementById('recValue');
+        let recDetail = document.getElementById('recDetail');
+        let recEdge = document.getElementById('recEdge');
+        let recBox = document.getElementById('recBox');
+
+        if (bestBet === 'dragon') {
+            recEl.textContent = '🐉 BET ON DRAGON';
+            recEl.style.color = '#ff4444';
+            recDetail.textContent = `Dragon wins with ${dp.toFixed(2)}% probability`;
+            let edge = dp - 50;
+            recEdge.textContent = edge > 0 ? `Player edge: +${edge.toFixed(2)}%` : `House edge: ${Math.abs(edge).toFixed(2)}%`;
+            recEdge.className = 'rec-edge ' + (edge > 0 ? 'positive' : 'negative');
+            recBox.style.borderColor = edge > 0 ? '#44ff88' : '#ff4444';
+        } else if (bestBet === 'tiger') {
+            recEl.textContent = '🐅 BET ON TIGER';
+            recEl.style.color = '#4488ff';
+            recDetail.textContent = `Tiger wins with ${tp.toFixed(2)}% probability`;
+            let edge = tp - 50;
+            recEdge.textContent = edge > 0 ? `Player edge: +${edge.toFixed(2)}%` : `House edge: ${Math.abs(edge).toFixed(2)}%`;
+            recEdge.className = 'rec-edge ' + (edge > 0 ? 'positive' : 'negative');
+            recBox.style.borderColor = edge > 0 ? '#44ff88' : '#4488ff';
+        } else {
+            recEl.textContent = '🤝 CONSIDER TIE (HIGH RISK)';
+            recEl.style.color = '#f7c948';
+            let ev = tip * 8 - (100 - tip); // 8:1 payout
+            recDetail.textContent = `Tie probability: ${tip.toFixed(2)}% (Pays 8:1)`;
+            recEdge.textContent = `Expected value: ${ev >= 0 ? '+' : ''}${ev.toFixed(2)}%`;
+            recEdge.className = 'rec-edge ' + (ev >= 0 ? 'positive' : 'negative');
+            recBox.style.borderColor = '#f7c948';
+        }
+
+        // Player edge display
+        let dragonEV = (dp / 100) * 1 + (tip / 100) * 0 + ((100 - dp - tip) / 100) * (-1);
+        let tigerEV = (tp / 100) * 1 + (tip / 100) * 0 + ((100 - tp - tip) / 100) * (-1);
+        let bestEV = Math.max(dragonEV, tigerEV);
+        let edgePct = (bestEV - 1) * 100;
+        document.getElementById('playerEdge').textContent = (edgePct >= 0 ? '+' : '') + edgePct.toFixed(2) + '%';
+        document.getElementById('edgeDesc').textContent = edgePct >= 0 ? 'Player advantage' : 'House edge';
+
+        // Streak calculation
+        updateStreak();
+    }
+
+    function updateStreak() {
+        let hist = state.history;
+        let streakEl = document.getElementById('streakVal');
+        let sideEl = document.getElementById('streakSide');
+        if (hist.length === 0) {
+            streakEl.textContent = '-';
+            sideEl.textContent = 'No streak';
+            return;
+        }
+        let last = hist[hist.length - 1];
+        let count = 0;
+        for (let i = hist.length - 1; i >= 0; i--) {
+            if (hist[i] === last) count++;
+            else break;
+        }
+        let icon = last === 'dragon' ? '🐉' : last === 'tiger' ? '🐅' : '🤝';
+        streakEl.textContent = count;
+        sideEl.textContent = `${icon} ${last.charAt(0).toUpperCase() + last.slice(1)} streak`;
+    }
+
+    function renderSuits() {
+        let suitProbs = getSuitProbs();
+        let grid = document.getElementById('suitGrid');
+        grid.innerHTML = '';
+        for (let suit of SUITS) {
+            let box = document.createElement('div');
+            box.className = 'suit-box s-' + suit;
+            box.innerHTML = `
+                <div class="suit-icon">${SUIT_SYMBOLS[suit]}</div>
+                <div class="suit-pct" style="color:${SUIT_COLORS[suit]}">${suitProbs[suit].pct.toFixed(1)}%</div>
+                <div class="suit-rem">${suitProbs[suit].count} cards left</div>
+            `;
+            grid.appendChild(box);
+        }
+    }
+
+    function renderRankChart() {
+        let rankProbs = getRankProbs();
+        let total = getTotalRemaining();
+        let container = document.getElementById('rankChart');
+        container.innerHTML = '';
+
+        let maxCount = 0;
+        for (let rank of RANKS) maxCount = Math.max(maxCount, rankProbs[rank].count);
+
+        let html = '<div style="display:grid;grid-template-columns:repeat(13,1fr);gap:4px;align-items:end;">';
+        for (let rank of RANKS) {
+            let cnt = rankProbs[rank].count;
+            let pct = rankProbs[rank].pct;
+            let barH = maxCount > 0 ? (cnt / maxCount) * 100 : 0;
+            html += `<div style="text-align:center;">
+                <div style="font-size:0.6rem;color:#4a3a6a;">${cnt}</div>
+                <div style="height:60px;display:flex;align-items:flex-end;justify-content:center;margin:2px 0;">
+                    <div style="width:100%;background:linear-gradient(180deg,#ff6b35,#cc4422);border-radius:3px 3px 0 0;height:${barH}%;min-height:${cnt>0?'4':'2'}px;transition:height 0.3s;"></div>
+                </div>
+                <div style="font-size:0.7rem;font-weight:700;color:#a080c0;">${rank}</div>
+                <div style="font-size:0.6rem;color:#4a3a6a;">${pct.toFixed(1)}%</div>
+            </div>`;
+        }
+        html += '</div>';
+        container.innerHTML = html;
+    }
+
+    function renderHistory() {
+        let list = document.getElementById('historyList');
+        let roadmap = document.getElementById('roadmap');
+
+        if (state.history.length === 0) {
+            list.innerHTML = '<div class="empty-state">No results yet.</div>';
+            roadmap.innerHTML = '';
+            return;
+        }
+
+        list.innerHTML = '';
+        for (let i = state.history.length - 1; i >= 0; i--) {
+            let chip = document.createElement('span');
+            let r = state.history[i];
+            chip.className = 'history-chip ' + r;
+            let label = r === 'dragon' ? '🐉 D' : r === 'tiger' ? '🐅 T' : '🤝 =';
+            chip.textContent = (state.history.length - i) + '. ' + label;
+            list.appendChild(chip);
+        }
+
+        // Roadmap (bead plate)
+        roadmap.innerHTML = '';
+        for (let r of state.history) {
+            let dot = document.createElement('div');
+            dot.className = 'roadmap-dot r-' + r;
+            dot.textContent = r === 'dragon' ? 'D' : r === 'tiger' ? 'T' : '=';
+            roadmap.appendChild(dot);
+        }
+    }
+
+    // =======================================================
+    // HISTORY FUNCTIONS
+    // =======================================================
+
+    function addResult(type) {
+        state.history.push(type);
+        // Auto-remove 2 random cards (1 for Dragon, 1 for Tiger)
+        let available = [];
+        for (let suit of SUITS)
+            for (let rank of RANKS)
+                if (state.cardCounts[suit][rank] > 0)
+                    available.push({suit, rank});
+        
+        if (available.length >= 2) {
+            let idx1 = Math.floor(Math.random() * available.length);
+            let pick1 = available[idx1];
+            removeOneCard(pick1.suit, pick1.rank);
+            available.splice(idx1, 1);
+            let idx2 = Math.floor(Math.random() * available.length);
+            let pick2 = available[idx2];
+            removeOneCard(pick2.suit, pick2.rank);
+        } else if (available.length === 1) {
+            removeOneCard(available[0].suit, available[0].rank);
+        }
+        
+        renderAll();
+    }
+
+    function clearHistory() {
+        state.history = [];
+        renderAll();
+    }
+
+    function switchCardView(view) {
+        document.getElementById('tabGrid').className = 'tab-btn' + (view === 'grid' ? ' active' : '');
+        document.getElementById('tabList').className = 'tab-btn' + (view === 'list' ? ' active' : '');
+        document.getElementById('cardGridView').style.display = view === 'grid' ? 'block' : 'none';
+        document.getElementById('cardListView').style.display = view === 'list' ? 'block' : 'none';
+    }
+
+    function resetShoe() {
+        let decks = parseInt(document.getElementById('deckInput').value) || 6;
+        initShoe(decks);
+    }
+
+    function fullReset() {
+        let decks = parseInt(document.getElementById('deckInput').value) || 6;
+        state.history = [];
+        initShoe(decks);
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'd' || e.key === 'D') addResult('dragon');
+        if (e.key === 't' || e.key === 'T') addResult('tiger');
+        if (e.key === ' ') { e.preventDefault(); addResult('tie'); }
+    });
+
+    // Initialize
+    initShoe(6);
+</script>
+</body>
+</html>
+
