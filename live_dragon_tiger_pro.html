@@ -1,0 +1,1819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🐉 Dragon Tiger Live — Precision Predictor v3</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #08080f;
+            color: #e0d0f0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .container { max-width: 1600px; margin: 0 auto; padding: 12px; }
+
+        .header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 20px;
+            background: linear-gradient(135deg, #0d0d1a, #1a0a2e);
+            border-bottom: 1px solid #2a1a4e;
+            border-radius: 0 0 12px 12px;
+            margin-bottom: 16px;
+            flex-wrap: wrap; gap: 10px;
+        }
+        .header h1 {
+            font-size: 1.6rem; font-weight: 800;
+            background: linear-gradient(135deg, #ff4444, #f7c948, #4488ff);
+            background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .header .sub { color: #6a4a8a; font-size: 0.75rem; letter-spacing: 2px; }
+        .live-status {
+            display: flex; align-items: center; gap: 8px;
+            padding: 6px 16px; border-radius: 20px;
+            font-size: 0.8rem; font-weight: 600;
+        }
+        .live-status.online { background: rgba(68,255,136,0.15); color: #44ff88; border: 1px solid rgba(68,255,136,0.3); }
+        .live-status.offline { background: rgba(255,68,68,0.15); color: #ff4444; border: 1px solid rgba(255,68,68,0.3); }
+        .live-dot { width: 8px; height: 8px; border-radius: 50%; animation: pulse 1.5s infinite; }
+        .live-status.online .live-dot { background: #44ff88; }
+        .live-status.offline .live-dot { background: #ff4444; animation: none; }
+        @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .bottom-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        @media (max-width:1100px) { .main-grid { grid-template-columns: 1fr 1fr; } .bottom-grid { grid-template-columns: 1fr; } }
+        @media (max-width:700px) { .main-grid { grid-template-columns: 1fr; } }
+
+        .panel {
+            background: linear-gradient(145deg, #120a20, #0a0510);
+            border: 1px solid #2a1a4e;
+            border-radius: 12px;
+            padding: 16px;
+        }
+        .panel h2 {
+            font-size: 0.95rem; color: #f7c948;
+            margin-bottom: 10px; padding-bottom: 6px;
+            border-bottom: 1px solid #2a1a4e;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .panel h2 .badge {
+            font-size: 0.6rem; padding: 1px 8px; border-radius: 8px;
+            background: #2a1a4e; color: #8a6aaa;
+        }
+        .panel h2 .live-badge {
+            font-size: 0.6rem; padding: 2px 8px; border-radius: 8px;
+            background: rgba(68,255,136,0.15); color: #44ff88;
+            animation: pulse 2s infinite;
+        }
+
+        /* === Live Game Iframe === */
+        .live-game-container {
+            position: relative;
+            width: 100%;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid #2a1a4e;
+        }
+        .live-game-container iframe {
+            width: 100%;
+            height: 420px;
+            border: none;
+        }
+        .live-overlay {
+            position: absolute;
+            top: 8px; right: 8px;
+            display: flex; gap: 6px;
+            z-index: 10;
+        }
+        .live-overlay button {
+            padding: 4px 12px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(0,0,0,0.7);
+            color: #fff;
+            font-size: 0.7rem;
+            cursor: pointer;
+        }
+        .live-overlay button:hover { background: rgba(255,255,255,0.1); }
+
+        /* === Quick Input Panel === */
+        .quick-input-row {
+            display: flex; gap: 8px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+        .quick-input-row .input-group {
+            flex: 1;
+            min-width: 120px;
+        }
+        .input-group label {
+            display: block;
+            font-size: 0.65rem; color: #6a4a8a;
+            text-transform: uppercase; letter-spacing: 1px;
+            margin-bottom: 3px;
+        }
+        .rank-selector {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 3px;
+            margin-bottom: 4px;
+        }
+        .rank-btn {
+            padding: 6px 2px;
+            border: 1px solid #2a1a4e;
+            border-radius: 4px;
+            background: #0a0510;
+            color: #c0b0d0;
+            font-size: 0.7rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.15s;
+        }
+        .rank-btn:hover { background: #2a1a4e; border-color: #4a3a6a; }
+        .rank-btn.selected { background: #3a2a5e; border-color: #f7c948; color: #f7c948; }
+        .rank-btn.dragon-selected { background: rgba(255,68,68,0.2); border-color: #ff4444; color: #ff6666; }
+        .rank-btn.tiger-selected { background: rgba(68,136,255,0.2); border-color: #4488ff; color: #6699ff; }
+
+        .suit-selector {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 3px;
+            margin-bottom: 6px;
+        }
+        .suit-btn {
+            padding: 4px;
+            border: 1px solid #2a1a4e;
+            border-radius: 4px;
+            background: #0a0510;
+            color: #a080c0;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .suit-btn:hover { background: #2a1a4e; }
+        .suit-btn.selected { border-color: #f7c948; }
+
+        .btn-commit {
+            width: 100%;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 6px;
+        }
+        .btn-commit:disabled { opacity: 0.3; cursor: not-allowed; }
+        .btn-commit.dragon { background: linear-gradient(135deg, #cc2222, #ff4444); color: #fff; }
+        .btn-commit.dragon:hover:not(:disabled) { background: linear-gradient(135deg, #dd3333, #ff6666); }
+        .btn-commit.tiger { background: linear-gradient(135deg, #2266cc, #4488ff); color: #fff; }
+        .btn-commit.tiger:hover:not(:disabled) { background: linear-gradient(135deg, #3377dd, #6699ff); }
+        .btn-commit.tie { background: linear-gradient(135deg, #887722, #f7c948); color: #1a0a2e; }
+        .btn-commit.tie:hover:not(:disabled) { background: linear-gradient(135deg, #998833, #ffd959); }
+        .btn-commit.auto { background: linear-gradient(135deg, #448844, #66ff88); color: #0a1a0a; }
+        .btn-commit.auto:hover:not(:disabled) { background: linear-gradient(135deg, #55aa55, #88ffaa); }
+
+        .card-preview {
+            display: inline-flex;
+            align-items: center; gap: 6px;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            background: #0a0510;
+            border: 1px solid #2a1a4e;
+            margin: 2px;
+        }
+        .card-preview.dragon-card { border-color: #ff4444; color: #ff6666; }
+        .card-preview.tiger-card { border-color: #4488ff; color: #6699ff; }
+
+        /* === Stats === */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .stat-card {
+            background: linear-gradient(145deg, #1a0f2e, #120a20);
+            border: 1px solid #2a1a4e;
+            border-radius: 10px;
+            padding: 12px 8px;
+            text-align: center;
+        }
+        .stat-card .stat-label { font-size: 0.65rem; color: #6a4a8a; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-card .stat-value { font-size: 1.3rem; font-weight: 700; margin: 2px 0; }
+        .stat-card .stat-sub { font-size: 0.65rem; color: #4a3a6a; }
+        .stat-card.dragon .stat-value { color: #ff4444; }
+        .stat-card.tiger .stat-value { color: #4488ff; }
+        .stat-card.tie .stat-value { color: #f7c948; }
+        .stat-card.cards .stat-value { color: #44ff88; }
+        .stat-card.streak .stat-value { color: #ff8844; }
+        .stat-card.edge .stat-value { color: #ff44ff; }
+        @media (max-width:900px) { .stats-row { grid-template-columns: repeat(3,1fr); } }
+        @media (max-width:500px) { .stats-row { grid-template-columns: repeat(2,1fr); } }
+
+        /* === Prob Bars === */
+        .prob-bars { margin: 8px 0; }
+        .prob-bar-row { margin-bottom: 6px; }
+        .prob-bar-row .prob-label {
+            display: flex; justify-content: space-between;
+            font-size: 0.75rem; margin-bottom: 2px;
+        }
+        .prob-bar-row .prob-label .name { font-weight: 600; }
+        .prob-bar-track {
+            height: 22px; background: #0a0510;
+            border-radius: 11px; overflow: hidden; position: relative;
+        }
+        .prob-bar-fill {
+            height: 100%; border-radius: 11px;
+            transition: width 0.4s ease;
+            display: flex; align-items: center;
+            justify-content: flex-end; padding-right: 6px;
+            font-size: 0.65rem; font-weight: 700; color: #fff;
+            min-width: 30px;
+        }
+        .prob-bar-fill.bar-dragon { background: linear-gradient(90deg, #cc2222, #ff4444); }
+        .prob-bar-fill.bar-tiger { background: linear-gradient(90deg, #2266cc, #4488ff); }
+        .prob-bar-fill.bar-tie { background: linear-gradient(90deg, #c4a530, #f7c948); }
+
+        /* === Recommendation === */
+        .rec-box {
+            background: linear-gradient(135deg, rgba(255,68,68,0.08), rgba(68,136,255,0.08));
+            border: 2px solid #2a1a4e;
+            border-radius: 14px;
+            padding: 14px 20px;
+            text-align: center;
+            margin-bottom: 12px;
+            transition: border-color 0.3s;
+        }
+        .rec-box .rec-label { font-size: 0.7rem; color: #6a4a8a; text-transform: uppercase; letter-spacing: 2px; }
+        .rec-box .rec-value { font-size: 1.6rem; font-weight: 800; margin: 4px 0; }
+        .rec-box .rec-detail { font-size: 0.8rem; color: #a080c0; }
+        .rec-box .rec-edge { font-size: 0.85rem; font-weight: 600; margin-top: 4px; }
+        .rec-box .rec-edge.positive { color: #44ff88; }
+        .rec-box .rec-edge.negative { color: #ff4444; }
+        .rec-box .rec-confidence {
+            font-size: 0.75rem; margin-top: 4px;
+            color: #f7c948;
+        }
+
+        /* === Suits === */
+        .suit-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+        .suit-box {
+            background: #0a0510;
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+        }
+        .suit-box .suit-icon { font-size: 1.2rem; }
+        .suit-box .suit-pct { font-size: 1rem; font-weight: 700; margin: 2px 0; }
+        .suit-box .suit-rem { font-size: 0.6rem; color: #4a3a6a; }
+        .suit-box.s-spade .suit-icon { color: #aabbcc; }
+        .suit-box.s-heart .suit-icon { color: #ff4444; }
+        .suit-box.s-club .suit-icon { color: #44ff88; }
+        .suit-box.s-diamond .suit-icon { color: #4488ff; }
+
+        /* === History === */
+        .history-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin: 8px 0;
+            min-height: 36px;
+        }
+        .history-chip {
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 700;
+        }
+        .history-chip.dragon { background: rgba(255,68,68,0.2); color: #ff6666; border: 1px solid rgba(255,68,68,0.3); }
+        .history-chip.tiger { background: rgba(68,136,255,0.2); color: #6699ff; border: 1px solid rgba(68,136,255,0.3); }
+        .history-chip.tie { background: rgba(247,201,72,0.2); color: #f7c948; border: 1px solid rgba(247,201,72,0.3); }
+
+        .empty-state { color: #4a3a6a; font-size: 0.8rem; padding: 16px; text-align: center; }
+
+        /* === Roadmap (Bead Plate) === */
+        .roadmap {
+            display: flex; flex-wrap: wrap; gap: 2px; margin-top: 6px;
+        }
+        .roadmap-dot {
+            width: 20px; height: 20px;
+            border-radius: 3px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.55rem; font-weight: 700;
+        }
+        .roadmap-dot.r-dragon { background: #ff4444; color: #fff; }
+        .roadmap-dot.r-tiger { background: #4488ff; color: #fff; }
+        .roadmap-dot.r-tie { background: #f7c948; color: #1a0a2e; }
+
+        /* === Big Road === */
+        .big-road {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 2px;
+            margin: 8px 0;
+        }
+        .big-road-cell {
+            aspect-ratio: 1;
+            border-radius: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.5rem;
+            font-weight: 700;
+        }
+        .big-road-cell.br-dragon { background: #cc2222; color: #fff; }
+        .big-road-cell.br-tiger { background: #2266cc; color: #fff; }
+        .big-road-cell.br-tie { background: #c4a530; color: #1a0a2e; }
+
+        /* === Pattern indicators === */
+        .pattern-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin: 8px 0;
+        }
+        .pattern-card {
+            background: #0a0510;
+            border: 1px solid #2a1a4e;
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+        }
+        .pattern-card .p-label { font-size: 0.6rem; color: #6a4a8a; text-transform: uppercase; }
+        .pattern-card .p-value { font-size: 1rem; font-weight: 700; margin: 2px 0; }
+        .pattern-card .p-detail { font-size: 0.65rem; color: #4a3a6a; }
+        .pattern-card .p-bar {
+            height: 4px; border-radius: 2px;
+            margin-top: 6px; transition: width 0.3s;
+        }
+
+        /* === Deck penetration === */
+        .penetration-track {
+            height: 8px;
+            background: #0a0510;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 6px 0;
+        }
+        .penetration-fill {
+            height: 100%;
+            border-radius: 4px;
+            background: linear-gradient(90deg, #44ff88, #f7c948, #ff4444);
+            transition: width 0.3s;
+        }
+
+        /* === Controls === */
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            margin: 8px 0;
+        }
+        .controls button, .controls select, .controls input {
+            padding: 5px 12px;
+            border: 1px solid #2a1a4e;
+            border-radius: 6px;
+            background: #1a0f2e;
+            color: #c0b0d0;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .controls button:hover { background: #2a1a4e; }
+        .controls .btn-dragon { background: #882222; border-color: #ff4444; color: #ff6666; }
+        .controls .btn-dragon:hover { background: #aa3333; }
+        .controls .btn-tiger { background: #222288; border-color: #4488ff; color: #6699ff; }
+        .controls .btn-tiger:hover { background: #3333aa; }
+        .controls .btn-tie { background: #887722; border-color: #f7c948; color: #f7c948; }
+        .controls .btn-tie:hover { background: #aa9933; }
+        .controls .btn-reset { background: #442222; border-color: #cc3344; color: #ff6677; }
+        .controls .btn-reset:hover { background: #663333; }
+        .controls .btn-clear { background: #2a1a4e; border-color: #4a2a6e; }
+        .controls .num-input { width: 50px; text-align: center; }
+        .controls label { color: #6a4a8a; font-size: 0.75rem; }
+
+        .tab-row {
+            display: flex; gap: 4px;
+            margin-bottom: 8px;
+        }
+        .tab-btn {
+            padding: 5px 14px;
+            border: 1px solid #2a1a4e;
+            border-radius: 6px;
+            background: transparent;
+            color: #6a4a8a;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: all 0.2s;
+        }
+        .tab-btn.active { background: #2a1a4e; color: #f7c948; border-color: #f7c948; }
+        .tab-btn:hover { color: #a080c0; }
+
+        .footer {
+            text-align: center;
+            color: #2a1a4e;
+            font-size: 0.65rem;
+            padding: 16px 0;
+            border-top: 1px solid #1a0a2e;
+            margin-top: 12px;
+        }
+
+        /* === Monte Carlo Result === */
+        .mc-result {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px;
+            margin: 8px 0;
+        }
+        .mc-item {
+            background: #0a0510;
+            border-radius: 6px;
+            padding: 8px;
+            text-align: center;
+        }
+        .mc-item .mc-label { font-size: 0.6rem; color: #6a4a8a; }
+        .mc-item .mc-value { font-size: 0.95rem; font-weight: 700; }
+        .mc-item .mc-sub { font-size: 0.6rem; color: #4a3a6a; }
+        .mc-item.mc-dragon .mc-value { color: #ff4444; }
+        .mc-item.mc-tiger .mc-value { color: #4488ff; }
+        .mc-item.mc-tie .mc-value { color: #f7c948; }
+
+        /* === Keyboard shortcut hint === */
+        .kbd-hint {
+            font-size: 0.6rem;
+            color: #4a3a6a;
+            text-align: center;
+            margin-top: 6px;
+            border-top: 1px solid #1a0a2e;
+            padding-top: 6px;
+        }
+        kbd {
+            padding: 1px 5px;
+            border: 1px solid #2a1a4e;
+            border-radius: 3px;
+            background: #1a0f2e;
+            font-size: 0.6rem;
+        }
+
+        /* === Auto mode indicator === */
+        .auto-indicator {
+            display: none;
+            padding: 4px 12px;
+            background: rgba(68,255,136,0.1);
+            border: 1px solid #44ff88;
+            border-radius: 6px;
+            color: #44ff88;
+            font-size: 0.7rem;
+            text-align: center;
+            animation: pulse 2s infinite;
+        }
+        .auto-indicator.active { display: block; }
+
+        /* === Rank chart === */
+        .rank-chart {
+            display: grid;
+            grid-template-columns: repeat(13, 1fr);
+            gap: 3px;
+            align-items: end;
+            margin: 8px 0;
+        }
+        .rank-chart .rc-col { text-align: center; }
+        .rank-chart .rc-bar {
+            width: 100%;
+            background: linear-gradient(180deg, #ff6b35, #cc4422);
+            border-radius: 2px 2px 0 0;
+            min-height: 2px;
+            transition: height 0.3s;
+            margin: 2px 0;
+        }
+        .rank-chart .rc-rank { font-size: 0.65rem; font-weight: 700; color: #a080c0; }
+        .rank-chart .rc-pct { font-size: 0.55rem; color: #4a3a6a; }
+        .rank-chart .rc-cnt { font-size: 0.55rem; color: #4a3a6a; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- Header -->
+    <div class="header">
+        <div>
+            <h1>🐉 Dragon Tiger Live</h1>
+            <div class="sub">PRECISION PREDICTOR v3 · REAL-TIME ANALYZER</div>
+        </div>
+        <div class="live-status online" id="liveStatus">
+            <span class="live-dot"></span>
+            <span id="liveStatusText">LIVE</span>
+        </div>
+    </div>
+
+    <!-- Stats Overview -->
+    <div class="stats-row">
+        <div class="stat-card dragon">
+            <div class="stat-label">🐉 Dragon Win</div>
+            <div class="stat-value" id="dWinPct">46.27%</div>
+            <div class="stat-sub" id="dWinDesc">Even money</div>
+        </div>
+        <div class="stat-card tiger">
+            <div class="stat-label">🐅 Tiger Win</div>
+            <div class="stat-value" id="tWinPct">46.27%</div>
+            <div class="stat-sub" id="tWinDesc">Even money</div>
+        </div>
+        <div class="stat-card tie">
+            <div class="stat-label">🤝 Tie</div>
+            <div class="stat-value" id="tiePct">7.46%</div>
+            <div class="stat-sub" id="tieDesc">Pays 8:1</div>
+        </div>
+        <div class="stat-card cards">
+            <div class="stat-label">🃏 Remaining</div>
+            <div class="stat-value" id="cardsRem">312</div>
+            <div class="stat-sub" id="decksInfo">6 Decks</div>
+        </div>
+        <div class="stat-card streak">
+            <div class="stat-label">📈 Current Streak</div>
+            <div class="stat-value" id="streakVal">-</div>
+            <div class="stat-sub" id="streakSide">No streak</div>
+        </div>
+        <div class="stat-card edge">
+            <div class="stat-label">⚖️ Player Edge</div>
+            <div class="stat-value" id="playerEdge">-3.73%</div>
+            <div class="stat-sub" id="edgeDesc">House edge</div>
+        </div>
+    </div>
+
+    <!-- Recommendation Box -->
+    <div class="rec-box" id="recBox">
+        <div class="rec-label">🏆 RECOMMENDED BET</div>
+        <div class="rec-value" id="recValue" style="color:#f7c948;">🐉 Dragon</div>
+        <div class="rec-detail" id="recDetail">Enter cards to get prediction</div>
+        <div class="rec-edge" id="recEdge">Use the quick input below</div>
+        <div class="rec-confidence" id="recConfidence"></div>
+    </div>
+
+    <!-- Main Grid -->
+    <div class="main-grid">
+        <!-- Panel 1: Live Game -->
+        <div class="panel">
+            <h2>📺 Live Game <span class="live-badge">LIVE</span></h2>
+            <div class="live-game-container">
+                <div class="live-overlay">
+                    <button onclick="toggleFullscreen()">⛶ Fullscreen</button>
+                    <button onclick="refreshIframe()">🔄 Refresh</button>
+                </div>
+                <iframe id="liveIframe" src="about:blank" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+            </div>
+            <div style="margin-top:8px;">
+                <label style="font-size:0.65rem;color:#6a4a8a;">Game Source URL:</label>
+                <div class="controls" style="margin:4px 0 0;">
+                    <input type="text" id="iframeUrl" value="https://livegames.evolution.com/" style="flex:1;padding:4px 8px;border:1px solid #2a1a4e;border-radius:4px;background:#0a0510;color:#c0b0d0;font-size:0.7rem;">
+                    <button onclick="updateIframe()">Load</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel 2: Quick Input -->
+        <div class="panel">
+            <h2>🎯 Quick Card Input <span class="badge">Auto-Commit</span></h2>
+            
+            <div class="auto-indicator" id="autoIndicator">⏳ Auto-commit mode active — results commit automatically</div>
+
+            <!-- Dragon Card Selection -->
+            <div class="input-group">
+                <label>🐉 Dragon Card</label>
+                <div class="rank-selector" id="dragonRankSelector">
+                    <button class="rank-btn" data-rank="A">A</button>
+                    <button class="rank-btn" data-rank="2">2</button>
+                    <button class="rank-btn" data-rank="3">3</button>
+                    <button class="rank-btn" data-rank="4">4</button>
+                    <button class="rank-btn" data-rank="5">5</button>
+                    <button class="rank-btn" data-rank="6">6</button>
+                    <button class="rank-btn" data-rank="7">7</button>
+                    <button class="rank-btn" data-rank="8">8</button>
+                    <button class="rank-btn" data-rank="9">9</button>
+                    <button class="rank-btn" data-rank="10">10</button>
+                    <button class="rank-btn" data-rank="J">J</button>
+                    <button class="rank-btn" data-rank="Q">Q</button>
+                    <button class="rank-btn" data-rank="K">K</button>
+                </div>
+                <div class="suit-selector" id="dragonSuitSelector">
+                    <button class="suit-btn" data-suit="spade">♠</button>
+                    <button class="suit-btn" data-suit="heart">♥</button>
+                    <button class="suit-btn" data-suit="club">♣</button>
+                    <button class="suit-btn" data-suit="diamond">♦</button>
+                </div>
+            </div>
+
+            <!-- Tiger Card Selection -->
+            <div class="input-group">
+                <label>🐅 Tiger Card</label>
+                <div class="rank-selector" id="tigerRankSelector">
+                    <button class="rank-btn" data-rank="A">A</button>
+                    <button class="rank-btn" data-rank="2">2</button>
+                    <button class="rank-btn" data-rank="3">3</button>
+                    <button class="rank-btn" data-rank="4">4</button>
+                    <button class="rank-btn" data-rank="5">5</button>
+                    <button class="rank-btn" data-rank="6">6</button>
+                    <button class="rank-btn" data-rank="7">7</button>
+                    <button class="rank-btn" data-rank="8">8</button>
+                    <button class="rank-btn" data-rank="9">9</button>
+                    <button class="rank-btn" data-rank="10">10</button>
+                    <button class="rank-btn" data-rank="J">J</button>
+                    <button class="rank-btn" data-rank="Q">Q</button>
+                    <button class="rank-btn" data-rank="K">K</button>
+                </div>
+                <div class="suit-selector" id="tigerSuitSelector">
+                    <button class="suit-btn" data-suit="spade">♠</button>
+                    <button class="suit-btn" data-suit="heart">♥</button>
+                    <button class="suit-btn" data-suit="club">♣</button>
+                    <button class="suit-btn" data-suit="diamond">♦</button>
+                </div>
+            </div>
+
+            <!-- Card Previews -->
+            <div style="display:flex;gap:8px;justify-content:center;margin:6px 0;">
+                <span class="card-preview dragon-card" id="dragonPreview">🐉 ?</span>
+                <span class="card-preview tiger-card" id="tigerPreview">🐅 ?</span>
+            </div>
+
+            <!-- Commit Buttons -->
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <button class="btn-commit dragon" id="btnCommitDragon" onclick="commitResult('dragon')" disabled>🐉 Commit Dragon Win</button>
+                <button class="btn-commit tiger" id="btnCommitTiger" onclick="commitResult('tiger')" disabled>🐅 Commit Tiger Win</button>
+                <button class="btn-commit tie" onclick="commitResult('tie')">🤝 Commit Tie</button>
+                <button class="btn-commit auto" id="btnAutoMode" onclick="toggleAutoMode()">⚡ Auto</button>
+            </div>
+            
+            <div class="controls" style="margin-top:6px;">
+                <button onclick="clearSelections()" class="btn-clear">🗑 Clear</button>
+                <button onclick="undoLastCommit()" class="btn-clear">↩ Undo</button>
+                <label>Decks:</label>
+                <input type="number" id="deckInput" class="num-input" value="6" min="1" max="8">
+                <button onclick="resetShoe()" class="btn-reset">🔄 Reset</button>
+            </div>
+
+            <div class="kbd-hint">
+                Shortcuts: <kbd>1-9</kbd> rank · <kbd>S</kbd>♠ <kbd>H</kbd>♥ <kbd>C</kbd>♣ <kbd>D</kbd>♦ · <kbd>Enter</kbd> commit
+            </div>
+        </div>
+
+        <!-- Panel 3: Pattern Dashboard -->
+        <div class="panel">
+            <h2>🧠 Pattern Recognition <span class="badge">AI Analytics</span></h2>
+            
+            <div style="margin-bottom:8px;">
+                <div style="font-size:0.7rem;color:#6a4a8a;margin-bottom:4px;">Deck Penetration</div>
+                <div class="penetration-track">
+                    <div class="penetration-fill" id="penetrationFill" style="width:0%;"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:0.6rem;color:#4a3a6a;">
+                    <span>0%</span>
+                    <span id="penetrationLabel">0% dealt</span>
+                    <span>100%</span>
+                </div>
+            </div>
+
+            <div class="pattern-grid">
+                <div class="pattern-card">
+                    <div class="p-label">Mode</div>
+                    <div class="p-value" id="patternMode" style="color:#f7c948;">Waiting...</div>
+                    <div class="p-detail" id="patternModeDetail">Need 3+ results</div>
+                </div>
+                <div class="pattern-card">
+                    <div class="p-label">Streak Risk</div>
+                    <div class="p-value" id="streakRisk" style="color:#44ff88;">Low</div>
+                    <div class="p-detail" id="streakRiskDetail">No streak</div>
+                </div>
+                <div class="pattern-card">
+                    <div class="p-label">Alternating Rate</div>
+                    <div class="p-value" id="altRate">0%</div>
+                    <div class="p-detail">of last 10 rounds</div>
+                </div>
+                <div class="pattern-card">
+                    <div class="p-label">Markov Prediction</div>
+                    <div class="p-value" id="markovPred" style="color:#f7c948;">-</div>
+                    <div class="p-detail" id="markovConf">Confidence: -</div>
+                </div>
+            </div>
+
+            <!-- Big Road -->
+            <div style="font-size:0.7rem;color:#6a4a8a;margin-top:8px;margin-bottom:4px;">Big Road Pattern</div>
+            <div class="big-road" id="bigRoad"></div>
+
+            <!-- Bead Road -->
+            <div style="font-size:0.7rem;color:#6a4a8a;margin-top:8px;margin-bottom:4px;">Bead Road</div>
+            <div class="roadmap" id="beadRoad"></div>
+        </div>
+    </div>
+
+    <!-- Bottom Grid -->
+    <div class="bottom-grid">
+        <!-- Dashboard -->
+        <div class="panel">
+            <h2>📊 Live Dashboard <span class="badge">Probabilities & Trends</span></h2>
+            
+            <div class="tab-row">
+                <button class="tab-btn active" onclick="switchDashboardTab('probs')" id="tabProbs">📊 Probabilities</button>
+                <button class="tab-btn" onclick="switchDashboardTab('mc')" id="tabMC">🎲 Monte Carlo</button>
+                <button class="tab-btn" onclick="switchDashboardTab('rank')" id="tabRank">📈 Rank Dist</button>
+                <button class="tab-btn" onclick="switchDashboardTab('suits')" id="tabSuits">♠ Suits</button>
+            </div>
+
+            <!-- Probabilities Tab -->
+            <div id="dashProbs">
+                <div class="prob-bars">
+                    <div class="prob-bar-row">
+                        <div class="prob-label">
+                            <span class="name" style="color:#ff4444;">🐉 Dragon Wins</span>
+                            <span id="dBarLabel">46.27%</span>
+                        </div>
+                        <div class="prob-bar-track">
+                            <div class="prob-bar-fill bar-dragon" id="dBar" style="width:46.27%">46.3%</div>
+                        </div>
+                    </div>
+                    <div class="prob-bar-row">
+                        <div class="prob-label">
+                            <span class="name" style="color:#4488ff;">🐅 Tiger Wins</span>
+                            <span id="tBarLabel">46.27%</span>
+                        </div>
+                        <div class="prob-bar-track">
+                            <div class="prob-bar-fill bar-tiger" id="tBar" style="width:46.27%">46.3%</div>
+                        </div>
+                    </div>
+                    <div class="prob-bar-row">
+                        <div class="prob-label">
+                            <span class="name" style="color:#f7c948;">🤝 Tie</span>
+                            <span id="tieBarLabel">7.46%</span>
+                        </div>
+                        <div class="prob-bar-track">
+                            <div class="prob-bar-fill bar-tie" id="tieBar" style="width:7.46%">7.5%</div>
+                        </div>
+                    </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:0.65rem;color:#4a3a6a;margin-top:4px;">
+                    <span>Expected Value (Dragon): <span id="evDragon" style="color:#ff4444;">-3.73%</span></span>
+                    <span>Expected Value (Tiger): <span id="evTiger" style="color:#4488ff;">-3.73%</span></span>
+                </div>
+            </div>
+
+            <!-- Monte Carlo Tab -->
+            <div id="dashMC" style="display:none;">
+                <div class="mc-result">
+                    <div class="mc-item mc-dragon">
+                        <div class="mc-label">🐉 Dragon</div>
+                        <div class="mc-value" id="mcDragon">0</div>
+                        <div class="mc-sub">wins / 10k sims</div>
+                    </div>
+                    <div class="mc-item mc-tiger">
+                        <div class="mc-label">🐅 Tiger</div>
+                        <div class="mc-value" id="mcTiger">0</div>
+                        <div class="mc-sub">wins / 10k sims</div>
+                    </div>
+                    <div class="mc-item mc-tie">
+                        <div class="mc-label">🤝 Tie</div>
+                        <div class="mc-value" id="mcTie">0</div>
+                        <div class="mc-sub">wins / 10k sims</div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button onclick="runMonteCarlo(1000)">1k Sims</button>
+                    <button onclick="runMonteCarlo(5000)">5k Sims</button>
+                    <button onclick="runMonteCarlo(10000)">10k Sims</button>
+                    <button onclick="runMonteCarlo(50000)">50k Sims</button>
+                </div>
+                <div id="mcStatus" style="font-size:0.65rem;color:#4a3a6a;text-align:center;"></div>
+            </div>
+
+            <!-- Rank Dist Tab -->
+            <div id="dashRank" style="display:none;">
+                <div class="rank-chart" id="rankChart"></div>
+            </div>
+
+            <!-- Suits Tab -->
+            <div id="dashSuits" style="display:none;">
+                <div class="suit-grid" id="suitGrid"></div>
+            </div>
+        </div>
+
+        <!-- History Panel -->
+        <div class="panel">
+            <h2>📜 Result History <span class="badge" id="historyCount">0</span></h2>
+            <div class="controls">
+                <button onclick="addQuickResult('dragon')" class="btn-dragon">🐉 D</button>
+                <button onclick="addQuickResult('tiger')" class="btn-tiger">🐅 T</button>
+                <button onclick="addQuickResult('tie')" class="btn-tie">🤝 =</button>
+                <button onclick="clearHistory()" class="btn-reset">🗑</button>
+            </div>
+            <div class="history-list" id="historyList">
+                <div class="empty-state">No results yet. Enter Dragon & Tiger cards to auto-commit, or use quick buttons.</div>
+            </div>
+            <div style="font-size:0.7rem;color:#6a4a8a;margin-top:6px;">Bead Road:</div>
+            <div class="roadmap" id="roadmap"></div>
+        </div>
+    </div>
+
+    <div class="footer">
+        ⚡ Dragon Tiger Live Precision Predictor v3 · All probabilities calculated from remaining cards · For educational purposes only
+    </div>
+</div>
+
+<script>
+    // ========================================================
+    // DRAGON TIGER LIVE — FULL ENGINE
+    // ========================================================
+
+    const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const RANK_VALUES = { A:1, '2':2, '3':3, '4':4, '5':5, '6':6, '7':7, '8':8, '9':9, '10':10, J:11, Q:12, K:13 };
+    const SUITS = ['spade', 'heart', 'club', 'diamond'];
+    const SUIT_SYMBOLS = { spade:'♠', heart:'♥', club:'♣', diamond:'♦' };
+    const SUIT_COLORS = { spade:'#aabbcc', heart:'#ff4444', club:'#44ff88', diamond:'#4488ff' };
+
+    // ========================================================
+    // STATE
+    // ========================================================
+    let state = {
+        decks: 6,
+        cardCounts: {},
+        totalCards: 312,
+        removedCards: 0,
+        history: [], // 'dragon' | 'tiger' | 'tie'
+        // Input state
+        dragonRank: null,
+        dragonSuit: null,
+        tigerRank: null,
+        tigerSuit: null,
+        // Auto mode
+        autoMode: false,
+        // Undo stack
+        undoStack: []
+    };
+
+    // ========================================================
+    // SHOE / CARD MANAGEMENT
+    // ========================================================
+
+    function initShoe(decks) {
+        state.decks = decks;
+        state.removedCards = 0;
+        state.cardCounts = {};
+        for (let suit of SUITS) {
+            state.cardCounts[suit] = {};
+            for (let rank of RANKS) {
+                state.cardCounts[suit][rank] = decks;
+            }
+        }
+        state.totalCards = 52 * decks;
+        renderAll();
+    }
+
+    function getTotalRemaining() {
+        let total = 0;
+        for (let suit of SUITS)
+            for (let rank of RANKS)
+                total += state.cardCounts[suit][rank];
+        return total;
+    }
+
+    function getRankTotal(rank) {
+        let total = 0;
+        for (let suit of SUITS) total += state.cardCounts[suit][rank];
+        return total;
+    }
+
+    function getSuitTotal(suit) {
+        let total = 0;
+        for (let rank of RANKS) total += state.cardCounts[suit][rank];
+        return total;
+    }
+
+    function removeOneCard(suit, rank) {
+        if (state.cardCounts[suit] && state.cardCounts[suit][rank] > 0) {
+            state.cardCounts[suit][rank]--;
+            state.removedCards++;
+            return true;
+        }
+        return false;
+    }
+
+    function addOneCard(suit, rank) {
+        if (state.cardCounts[suit] && state.cardCounts[suit][rank] < state.decks) {
+            state.cardCounts[suit][rank]++;
+            state.removedCards--;
+            return true;
+        }
+        return false;
+    }
+
+    function resetShoe() {
+        let decks = parseInt(document.getElementById('deckInput').value) || 6;
+        state.history = [];
+        state.undoStack = [];
+        state.dragonRank = null;
+        state.dragonSuit = null;
+        state.tigerRank = null;
+        state.tigerSuit = null;
+        clearSelectedClasses();
+        initShoe(decks);
+    }
+
+    // ========================================================
+    // PROBABILITY CALCULATION
+    // ========================================================
+
+    function calculateProbs() {
+        let totalRemaining = getTotalRemaining();
+        if (totalRemaining < 2) return { dragon: 0, tiger: 0, tie: 0, total: totalRemaining };
+
+        let rankTotals = {};
+        for (let rank of RANKS) rankTotals[rank] = getRankTotal(rank);
+
+        let probD = 0, probT = 0, probTie = 0;
+
+        for (let r1 of RANKS) {
+            let v1 = RANK_VALUES[r1];
+            let c1 = rankTotals[r1];
+            if (c1 <= 0) continue;
+            let pDragon = c1 / totalRemaining;
+
+            let rem = totalRemaining - 1;
+            for (let r2 of RANKS) {
+                let v2 = RANK_VALUES[r2];
+                let c2 = rankTotals[r2] - (r1 === r2 ? 1 : 0);
+                if (c2 <= 0) continue;
+                let pTigerGiven = c2 / rem;
+                let joint = pDragon * pTigerGiven;
+
+                if (v1 > v2) probD += joint;
+                else if (v2 > v1) probT += joint;
+                else probTie += joint;
+            }
+        }
+
+        return { dragon: probD, tiger: probT, tie: probTie, total: totalRemaining };
+    }
+
+    function getSuitProbs() {
+        let total = getTotalRemaining();
+        let probs = {};
+        for (let suit of SUITS) {
+            let cnt = getSuitTotal(suit);
+            probs[suit] = { count: cnt, pct: total > 0 ? (cnt / total) * 100 : 0 };
+        }
+        return probs;
+    }
+
+    function getRankProbs() {
+        let total = getTotalRemaining();
+        let probs = {};
+        for (let rank of RANKS) {
+            let cnt = getRankTotal(rank);
+            probs[rank] = { count: cnt, pct: total > 0 ? (cnt / total) * 100 : 0 };
+        }
+        return probs;
+    }
+
+    // ========================================================
+    // MONTE CARLO SIMULATION
+    // ========================================================
+
+    function runMonteCarlo(iterations) {
+        let totalRemaining = getTotalRemaining();
+        if (totalRemaining < 2) {
+            document.getElementById('mcStatus').textContent = 'Not enough cards remaining';
+            return;
+        }
+
+        let rankTotals = {};
+        for (let rank of RANKS) rankTotals[rank] = getRankTotal(rank);
+
+        let wins = { dragon: 0, tiger: 0, tie: 0 };
+
+        for (let sim = 0; sim < iterations; sim++) {
+            // Build a weighted pool for this sim
+            let pool = [];
+            for (let rank of RANKS) {
+                let cnt = rankTotals[rank];
+                for (let i = 0; i < cnt; i++) pool.push(rank);
+            }
+
+            if (pool.length < 2) break;
+
+            // Draw Dragon card
+            let di = Math.floor(Math.random() * pool.length);
+            let dRank = pool[di];
+            pool.splice(di, 1);
+
+            // Draw Tiger card
+            let ti = Math.floor(Math.random() * pool.length);
+            let tRank = pool[ti];
+
+            let dv = RANK_VALUES[dRank];
+            let tv = RANK_VALUES[tRank];
+
+            if (dv > tv) wins.dragon++;
+            else if (tv > dv) wins.tiger++;
+            else wins.tie++;
+        }
+
+        document.getElementById('mcDragon').textContent = wins.dragon;
+        document.getElementById('mcTiger').textContent = wins.tiger;
+        document.getElementById('mcTie').textContent = wins.tie;
+        document.getElementById('mcStatus').textContent =
+            `Ran ${iterations.toLocaleString()} simulations · ` +
+            `D: ${(wins.dragon/iterations*100).toFixed(2)}% · ` +
+            `T: ${(wins.tiger/iterations*100).toFixed(2)}% · ` +
+            `Tie: ${(wins.tie/iterations*100).toFixed(2)}%`;
+    }
+
+    // ========================================================
+    // PATTERN RECOGNITION
+    // ========================================================
+
+    function analyzePatterns() {
+        let hist = state.history;
+        if (hist.length === 0) {
+            return { mode: 'Waiting...', modeDetail: 'Need 3+ results', streakRisk: 'Low', streakDetail: 'No streak', altRate: 0, markov: '-', markovConf: '-' };
+        }
+
+        // Streak detection
+        let lastResult = hist[hist.length - 1];
+        let streak = 1;
+        for (let i = hist.length - 2; i >= 0; i--) {
+            if (hist[i] === lastResult) streak++;
+            else break;
+        }
+
+        // Mode classification
+        let mode = 'Neutral';
+        let modeDetail = '';
+        if (streak >= 5) {
+            mode = '🔥 Strong Streak';
+            modeDetail = `${lastResult} streak of ${streak}`;
+        } else if (streak >= 3) {
+            mode = '⚡ Streaking';
+            modeDetail = `${lastResult} ×${streak}`;
+        } else if (hist.length >= 4) {
+            // Check alternating pattern
+            let alt = true;
+            for (let i = 1; i < Math.min(hist.length, 6); i++) {
+                if (hist[hist.length - i] === hist[hist.length - i - 1]) { alt = false; break; }
+            }
+            if (alt) {
+                mode = '🔄 Alternating';
+                modeDetail = 'Choppy pattern';
+            } else {
+                mode = '📊 Mixed';
+                modeDetail = 'No clear pattern';
+            }
+        } else {
+            modeDetail = 'Need more data';
+        }
+
+        // Streak risk
+        let streakRisk = 'Low';
+        let streakDetail = 'No streak';
+        if (streak >= 4) {
+            streakRisk = '🔴 High';
+            streakDetail = `Strong ${lastResult} momentum`;
+        } else if (streak >= 2) {
+            streakRisk = '🟡 Medium';
+            streakDetail = `${lastResult} on streak`;
+        } else {
+            streakDetail = 'Recent chop';
+        }
+
+        // Alternating rate
+        let altCount = 0;
+        let altCheck = Math.min(hist.length - 1, 10);
+        for (let i = hist.length - 1; i > hist.length - 1 - altCheck; i--) {
+            if (i > 0 && hist[i] !== hist[i-1]) altCount++;
+        }
+        let altRate = altCheck > 0 ? (altCount / altCheck) * 100 : 0;
+
+        // Markov chain (first-order): predict next based on last result
+        let markov = '-';
+        let markovConf = 'Need more data';
+        if (hist.length >= 3) {
+            let transitions = {};
+            for (let i = 0; i < hist.length - 1; i++) {
+                let from = hist[i];
+                let to = hist[i+1];
+                if (!transitions[from]) transitions[from] = {};
+                if (!transitions[from][to]) transitions[from][to] = 0;
+                transitions[from][to]++;
+            }
+
+            let last = hist[hist.length - 1];
+            if (transitions[last]) {
+                let total = 0;
+                for (let k in transitions[last]) total += transitions[last][k];
+                let best = null;
+                let bestCount = 0;
+                for (let k in transitions[last]) {
+                    if (transitions[last][k] > bestCount) {
+                        bestCount = transitions[last][k];
+                        best = k;
+                    }
+                }
+                if (best) {
+                    let conf = (bestCount / total) * 100;
+                    let icons = { dragon: '🐉', tiger: '🐅', tie: '🤝' };
+                    markov = `${icons[best]} ${best.charAt(0).toUpperCase() + best.slice(1)}`;
+                    markovConf = `Confidence: ${conf.toFixed(0)}% (${bestCount}/${total})`;
+                }
+            }
+        }
+
+        return { mode, modeDetail, streakRisk, streakDetail, altRate, markov, markovConf, streak, lastResult };
+    }
+
+    // ========================================================
+    // BIG ROAD GENERATION
+    // ========================================================
+
+    function generateBigRoad(hist) {
+        if (hist.length === 0) return [];
+        let road = [];
+        let col = 0;
+        let row = 0;
+        let lastType = null;
+
+        for (let r of hist) {
+            if (r === 'tie') {
+                // Ties are special marks
+                road.push({ type: r, col, row: 0 });
+                continue;
+            }
+            if (lastType !== null && r !== lastType) {
+                col++;
+                row = 0;
+            } else if (lastType !== null) {
+                row++;
+            }
+            road.push({ type: r, col, row });
+            lastType = r;
+        }
+        return road;
+    }
+
+    // ========================================================
+    // INPUT HANDLING
+    // ========================================================
+
+    function selectDragonRank(rank) {
+        state.dragonRank = rank;
+        // Update visual
+        document.querySelectorAll('#dragonRankSelector .rank-btn').forEach(b => {
+            b.classList.remove('dragon-selected');
+            if (b.dataset.rank === rank) b.classList.add('dragon-selected');
+        });
+        updatePreviews();
+        updateCommitButtons();
+    }
+
+    function selectDragonSuit(suit) {
+        state.dragonSuit = suit;
+        document.querySelectorAll('#dragonSuitSelector .suit-btn').forEach(b => {
+            b.classList.remove('selected');
+            if (b.dataset.suit === suit) b.classList.add('selected');
+        });
+        updatePreviews();
+        updateCommitButtons();
+    }
+
+    function selectTigerRank(rank) {
+        state.tigerRank = rank;
+        document.querySelectorAll('#tigerRankSelector .rank-btn').forEach(b => {
+            b.classList.remove('tiger-selected');
+            if (b.dataset.rank === rank) b.classList.add('tiger-selected');
+        });
+        updatePreviews();
+        updateCommitButtons();
+    }
+
+    function selectTigerSuit(suit) {
+        state.tigerSuit = suit;
+        document.querySelectorAll('#tigerSuitSelector .suit-btn').forEach(b => {
+            b.classList.remove('selected');
+            if (b.dataset.suit === suit) b.classList.add('selected');
+        });
+        updatePreviews();
+        updateCommitButtons();
+    }
+
+    function updatePreviews() {
+        let dPreview = document.getElementById('dragonPreview');
+        let tPreview = document.getElementById('tigerPreview');
+
+        if (state.dragonRank && state.dragonSuit) {
+            let suitSym = SUIT_SYMBOLS[state.dragonSuit];
+            dPreview.textContent = `🐉 ${state.dragonRank}${suitSym}`;
+            dPreview.style.borderColor = SUIT_COLORS[state.dragonSuit];
+        } else {
+            dPreview.textContent = '🐉 ?';
+            dPreview.style.borderColor = '#ff4444';
+        }
+
+        if (state.tigerRank && state.tigerSuit) {
+            let suitSym = SUIT_SYMBOLS[state.tigerSuit];
+            tPreview.textContent = `🐅 ${state.tigerRank}${suitSym}`;
+            tPreview.style.borderColor = SUIT_COLORS[state.tigerSuit];
+        } else {
+            tPreview.textContent = '🐅 ?';
+            tPreview.style.borderColor = '#4488ff';
+        }
+    }
+
+    function updateCommitButtons() {
+        let dragonReady = state.dragonRank && state.dragonSuit;
+        let tigerReady = state.tigerRank && state.tigerSuit;
+
+        document.getElementById('btnCommitDragon').disabled = !(dragonReady && tigerReady);
+        document.getElementById('btnCommitTiger').disabled = !(dragonReady && tigerReady);
+    }
+
+    function commitResult(winner) {
+        // If we have specific cards and winner is based on rank comparison
+        let actualWinner = winner;
+
+        if (winner === 'auto' && state.dragonRank && state.tigerRank) {
+            let dv = RANK_VALUES[state.dragonRank];
+            let tv = RANK_VALUES[state.tigerRank];
+            if (dv > tv) actualWinner = 'dragon';
+            else if (tv > dv) actualWinner = 'tiger';
+            else actualWinner = 'tie';
+        }
+
+        // Save undo info
+        state.undoStack.push({
+            dragonRank: state.dragonRank,
+            dragonSuit: state.dragonSuit,
+            tigerRank: state.tigerRank,
+            tigerSuit: state.tigerSuit,
+            winner: actualWinner,
+            removedDragon: null,
+            removedTiger: null
+        });
+
+        // Remove the actual cards from the shoe (if both rank and suit specified)
+        let removedDragon = false;
+        let removedTiger = false;
+        if (state.dragonRank && state.dragonSuit) {
+            removedDragon = removeOneCard(state.dragonSuit, state.dragonRank);
+        }
+        if (state.tigerRank && state.tigerSuit) {
+            removedTiger = removeOneCard(state.tigerSuit, state.tigerRank);
+        }
+
+        // Update undo stack with what was removed
+        let undoEntry = state.undoStack[state.undoStack.length - 1];
+        undoEntry.removedDragon = removedDragon ? { suit: state.dragonSuit, rank: state.dragonRank } : null;
+        undoEntry.removedTiger = removedTiger ? { suit: state.tigerSuit, rank: state.tigerRank } : null;
+
+        // Add to history
+        state.history.push(actualWinner);
+
+        // If auto mode, auto-advance: clear selections and keep going
+        if (state.autoMode) {
+            clearSelections();
+        }
+
+        renderAll();
+
+        // If auto mode and no cards selected, show indicator
+        if (state.autoMode) {
+            document.getElementById('autoIndicator').classList.add('active');
+        }
+    }
+
+    function undoLastCommit() {
+        if (state.undoStack.length === 0) return;
+        let last = state.undoStack.pop();
+
+        // Restore cards
+        if (last.removedDragon) {
+            addOneCard(last.removedDragon.suit, last.removedDragon.rank);
+        }
+        if (last.removedTiger) {
+            addOneCard(last.removedTiger.suit, last.removedTiger.rank);
+        }
+
+        // Remove from history
+        state.history.pop();
+
+        // Restore selections
+        state.dragonRank = last.dragonRank;
+        state.dragonSuit = last.dragonSuit;
+        state.tigerRank = last.tigerRank;
+        state.tigerSuit = last.tigerSuit;
+
+        renderAll();
+    }
+
+    function clearSelections() {
+        state.dragonRank = null;
+        state.dragonSuit = null;
+        state.tigerRank = null;
+        state.tigerSuit = null;
+        document.querySelectorAll('.rank-btn').forEach(b => {
+            b.classList.remove('dragon-selected', 'tiger-selected', 'selected');
+        });
+        document.querySelectorAll('.suit-btn').forEach(b => b.classList.remove('selected'));
+        updatePreviews();
+        updateCommitButtons();
+    }
+
+    function clearSelectedClasses() {
+        document.querySelectorAll('.rank-btn').forEach(b => {
+            b.classList.remove('dragon-selected', 'tiger-selected', 'selected');
+        });
+        document.querySelectorAll('.suit-btn').forEach(b => b.classList.remove('selected'));
+    }
+
+    function toggleAutoMode() {
+        state.autoMode = !state.autoMode;
+        let btn = document.getElementById('btnAutoMode');
+        let indicator = document.getElementById('autoIndicator');
+        if (state.autoMode) {
+            btn.textContent = '⚡ Auto ON';
+            btn.style.border = '2px solid #44ff88';
+            indicator.classList.add('active');
+        } else {
+            btn.textContent = '⚡ Auto';
+            btn.style.border = 'none';
+            indicator.classList.remove('active');
+        }
+    }
+
+    // ========================================================
+    // QUICK RESULT BUTTONS
+    // ========================================================
+
+    function addQuickResult(type) {
+        state.history.push(type);
+        // Remove 2 random cards to simulate the round
+        let available = [];
+        for (let suit of SUITS)
+            for (let rank of RANKS)
+                if (state.cardCounts[suit][rank] > 0)
+                    available.push({ suit, rank });
+
+        if (available.length >= 2) {
+            let idx1 = Math.floor(Math.random() * available.length);
+            let p1 = available[idx1];
+            removeOneCard(p1.suit, p1.rank);
+            available.splice(idx1, 1);
+            let idx2 = Math.floor(Math.random() * available.length);
+            let p2 = available[idx2];
+            removeOneCard(p2.suit, p2.rank);
+        } else if (available.length === 1) {
+            removeOneCard(available[0].suit, available[0].rank);
+        }
+
+        renderAll();
+    }
+
+    function clearHistory() {
+        state.history = [];
+        state.undoStack = [];
+        renderAll();
+    }
+
+    // ========================================================
+    // IFRAME CONTROLS
+    // ========================================================
+
+    function updateIframe() {
+        let url = document.getElementById('iframeUrl').value;
+        if (url) {
+            document.getElementById('liveIframe').src = url;
+        }
+    }
+
+    function refreshIframe() {
+        let iframe = document.getElementById('liveIframe');
+        iframe.src = iframe.src;
+    }
+
+    function toggleFullscreen() {
+        let container = document.querySelector('.live-game-container');
+        if (!document.fullscreenElement) {
+            container.requestFullscreen().catch(err => {});
+        } else {
+            document.exitFullscreen().catch(err => {});
+        }
+    }
+
+    // ========================================================
+    // DASHBOARD TABS
+    // ========================================================
+
+    function switchDashboardTab(tab) {
+        document.getElementById('tabProbs').className = 'tab-btn' + (tab === 'probs' ? ' active' : '');
+        document.getElementById('tabMC').className = 'tab-btn' + (tab === 'mc' ? ' active' : '');
+        document.getElementById('tabRank').className = 'tab-btn' + (tab === 'rank' ? ' active' : '');
+        document.getElementById('tabSuits').className = 'tab-btn' + (tab === 'suits' ? ' active' : '');
+
+        document.getElementById('dashProbs').style.display = tab === 'probs' ? 'block' : 'none';
+        document.getElementById('dashMC').style.display = tab === 'mc' ? 'block' : 'none';
+        document.getElementById('dashRank').style.display = tab === 'rank' ? 'block' : 'none';
+        document.getElementById('dashSuits').style.display = tab === 'suits' ? 'block' : 'none';
+    }
+
+    // ========================================================
+    // RENDER ALL
+    // ========================================================
+
+    function renderAll() {
+        renderProbabilities();
+        renderSuits();
+        renderRankChart();
+        renderHistory();
+        renderPatterns();
+        renderBigRoad();
+        renderBeadRoad();
+        updatePreviews();
+        updateCommitButtons();
+        updatePenetration();
+    }
+
+    function renderProbabilities() {
+        let probs = calculateProbs();
+        let dp = probs.dragon * 100;
+        let tp = probs.tiger * 100;
+        let tip = probs.tie * 100;
+        let total = probs.total;
+
+        document.getElementById('dWinPct').textContent = dp.toFixed(2) + '%';
+        document.getElementById('tWinPct').textContent = tp.toFixed(2) + '%';
+        document.getElementById('tiePct').textContent = tip.toFixed(2) + '%';
+        document.getElementById('cardsRem').textContent = total;
+
+        let deckInfo = state.decks + ' Decks · ' + state.removedCards + ' dealt';
+        document.getElementById('decksInfo').textContent = deckInfo;
+
+        document.getElementById('dBarLabel').textContent = dp.toFixed(2) + '%';
+        document.getElementById('tBarLabel').textContent = tp.toFixed(2) + '%';
+        document.getElementById('tieBarLabel').textContent = tip.toFixed(2) + '%';
+
+        document.getElementById('dBar').style.width = Math.max(dp, 5) + '%';
+        document.getElementById('dBar').textContent = dp.toFixed(1) + '%';
+        document.getElementById('tBar').style.width = Math.max(tp, 5) + '%';
+        document.getElementById('tBar').textContent = tp.toFixed(1) + '%';
+        document.getElementById('tieBar').style.width = Math.max(tip, 5) + '%';
+        document.getElementById('tieBar').textContent = tip.toFixed(1) + '%';
+
+        // EV for Dragon/Tiger bet (even money, no commission)
+        let dEV = (dp / 100) * 1 + ((100 - dp - tip) / 100) * (-1);
+        let tEV = (tp / 100) * 1 + ((100 - tp - tip) / 100) * (-1);
+        document.getElementById('evDragon').textContent = (dEV * 100).toFixed(2) + '%';
+        document.getElementById('evTiger').textContent = (tEV * 100).toFixed(2) + '%';
+
+        // Recommendation
+        let bestProb = Math.max(dp, tp, tip);
+        let bestBet = dp >= tp && dp >= tip ? 'dragon' : tp >= dp && tp >= tip ? 'tiger' : 'tie';
+
+        let recEl = document.getElementById('recValue');
+        let recDetail = document.getElementById('recDetail');
+        let recEdge = document.getElementById('recEdge');
+        let recConf = document.getElementById('recConfidence');
+        let recBox = document.getElementById('recBox');
+
+        if (bestBet === 'dragon') {
+            recEl.textContent = '🐉 BET ON DRAGON';
+            recEl.style.color = '#ff4444';
+            recDetail.textContent = `Dragon wins with ${dp.toFixed(2)}% probability`;
+            let edge = dEV * 100;
+            recEdge.textContent = edge >= 0 ? `Player edge: +${edge.toFixed(2)}%` : `House edge: ${Math.abs(edge).toFixed(2)}%`;
+            recEdge.className = 'rec-edge ' + (edge >= 0 ? 'positive' : 'negative');
+            recBox.style.borderColor = edge >= 0 ? '#44ff88' : '#ff4444';
+        } else if (bestBet === 'tiger') {
+            recEl.textContent = '🐅 BET ON TIGER';
+            recEl.style.color = '#4488ff';
+            recDetail.textContent = `Tiger wins with ${tp.toFixed(2)}% probability`;
+            let edge = tEV * 100;
+            recEdge.textContent = edge >= 0 ? `Player edge: +${edge.toFixed(2)}%` : `House edge: ${Math.abs(edge).toFixed(2)}%`;
+            recEdge.className = 'rec-edge ' + (edge >= 0 ? 'positive' : 'negative');
+            recBox.style.borderColor = edge >= 0 ? '#44ff88' : '#4488ff';
+        } else {
+            recEl.textContent = '🤝 CONSIDER TIE (HIGH RISK)';
+            recEl.style.color = '#f7c948';
+            let ev = tip * 8 - (100 - tip);
+            recDetail.textContent = `Tie probability: ${tip.toFixed(2)}% (Pays 8:1)`;
+            recEdge.textContent = `Expected value: ${ev >= 0 ? '+' : ''}${ev.toFixed(2)}%`;
+            recEdge.className = 'rec-edge ' + (ev >= 0 ? 'positive' : 'negative');
+            recBox.style.borderColor = '#f7c948';
+        }
+
+        // Confidence based on how much the best prob deviates from baseline
+        let baseline = 46.27; // standard even-money prob
+        let deviation = Math.abs(bestProb - baseline);
+        let confidence = Math.min(deviation * 3, 95);
+        if (state.history.length >= 5) {
+            recConf.textContent = `Confidence: ${confidence.toFixed(0)}% · Pattern analysis active`;
+        } else {
+            recConf.textContent = `Confidence: ${confidence.toFixed(0)}% · ${state.history.length} results in history`;
+        }
+
+        // Player edge display
+        let bestEV = Math.max(dEV, tEV);
+        let edgePct = bestEV * 100;
+        document.getElementById('playerEdge').textContent = (edgePct >= 0 ? '+' : '') + edgePct.toFixed(2) + '%';
+        document.getElementById('edgeDesc').textContent = edgePct >= 0 ? 'Player advantage' : 'House edge';
+
+        updateStreak();
+    }
+
+    function updateStreak() {
+        let hist = state.history;
+        let streakEl = document.getElementById('streakVal');
+        let sideEl = document.getElementById('streakSide');
+        if (hist.length === 0) {
+            streakEl.textContent = '-';
+            sideEl.textContent = 'No streak';
+            return;
+        }
+        let last = hist[hist.length - 1];
+        let count = 0;
+        for (let i = hist.length - 1; i >= 0; i--) {
+            if (hist[i] === last) count++;
+            else break;
+        }
+        let icon = last === 'dragon' ? '🐉' : last === 'tiger' ? '🐅' : '🤝';
+        streakEl.textContent = count;
+        sideEl.textContent = `${icon} ${last.charAt(0).toUpperCase() + last.slice(1)} streak`;
+    }
+
+    function renderSuits() {
+        let suitProbs = getSuitProbs();
+        let grid = document.getElementById('suitGrid');
+        grid.innerHTML = '';
+        for (let suit of SUITS) {
+            let box = document.createElement('div');
+            box.className = 'suit-box s-' + suit;
+            box.innerHTML = `
+                <div class="suit-icon">${SUIT_SYMBOLS[suit]}</div>
+                <div class="suit-pct" style="color:${SUIT_COLORS[suit]}">${suitProbs[suit].pct.toFixed(1)}%</div>
+                <div class="suit-rem">${suitProbs[suit].count} left</div>
+            `;
+            grid.appendChild(box);
+        }
+    }
+
+    function renderRankChart() {
+        let rankProbs = getRankProbs();
+        let total = getTotalRemaining();
+        let container = document.getElementById('rankChart');
+        container.innerHTML = '';
+
+        let maxCount = 0;
+        for (let rank of RANKS) maxCount = Math.max(maxCount, rankProbs[rank].count);
+
+        let html = '';
+        for (let rank of RANKS) {
+            let cnt = rankProbs[rank].count;
+            let pct = rankProbs[rank].pct;
+            let barH = maxCount > 0 ? (cnt / maxCount) * 100 : 0;
+            html += `<div class="rc-col">
+                <div class="rc-cnt">${cnt}</div>
+                <div style="height:50px;display:flex;align-items:flex-end;justify-content:center;margin:2px 0;">
+                    <div class="rc-bar" style="height:${barH}%;min-height:${cnt>0?'3':'2'}px;"></div>
+                </div>
+                <div class="rc-rank">${rank}</div>
+                <div class="rc-pct">${pct.toFixed(1)}%</div>
+            </div>`;
+        }
+        container.innerHTML = html;
+    }
+
+    function renderHistory() {
+        let list = document.getElementById('historyList');
+        let roadmap = document.getElementById('roadmap');
+        let countEl = document.getElementById('historyCount');
+
+        countEl.textContent = state.history.length;
+
+        if (state.history.length === 0) {
+            list.innerHTML = '<div class="empty-state">No results yet. Enter Dragon & Tiger cards to auto-commit, or use quick buttons.</div>';
+            roadmap.innerHTML = '';
+            return;
+        }
+
+        list.innerHTML = '';
+        for (let i = state.history.length - 1; i >= 0; i--) {
+            let chip = document.createElement('span');
+            let r = state.history[i];
+            chip.className = 'history-chip ' + r;
+            let label = r === 'dragon' ? '🐉 D' : r === 'tiger' ? '🐅 T' : '🤝 =';
+            chip.textContent = (state.history.length - i) + '. ' + label;
+            list.appendChild(chip);
+        }
+
+        // Bead Road
+        roadmap.innerHTML = '';
+        for (let r of state.history) {
+            let dot = document.createElement('div');
+            dot.className = 'roadmap-dot r-' + r;
+            dot.textContent = r === 'dragon' ? 'D' : r === 'tiger' ? 'T' : '=';
+            roadmap.appendChild(dot);
+        }
+    }
+
+    function renderPatterns() {
+        let p = analyzePatterns();
+        document.getElementById('patternMode').textContent = p.mode;
+        document.getElementById('patternModeDetail').textContent = p.modeDetail;
+        document.getElementById('streakRisk').textContent = p.streakRisk;
+        document.getElementById('streakRiskDetail').textContent = p.streakDetail;
+        document.getElementById('altRate').textContent = p.altRate.toFixed(0) + '%';
+        document.getElementById('markovPred').textContent = p.markov;
+        document.getElementById('markovConf').textContent = p.markovConf;
+    }
+
+    function renderBigRoad() {
+        let container = document.getElementById('bigRoad');
+        let hist = state.history;
+        let road = generateBigRoad(hist);
+
+        container.innerHTML = '';
+        if (road.length === 0) {
+            container.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">No results yet</div>';
+            return;
+        }
+
+        // Show last 24 entries
+        let display = road.slice(-24);
+        for (let entry of display) {
+            let cell = document.createElement('div');
+            cell.className = 'big-road-cell br-' + entry.type;
+            cell.textContent = entry.type === 'dragon' ? 'D' : entry.type === 'tiger' ? 'T' : '=';
+            container.appendChild(cell);
+        }
+    }
+
+    function renderBeadRoad() {
+        let container = document.getElementById('beadRoad');
+        let hist = state.history;
+
+        container.innerHTML = '';
+        if (hist.length === 0) {
+            container.innerHTML = '<div class="empty-state">No results</div>';
+            return;
+        }
+
+        for (let r of hist) {
+            let dot = document.createElement('div');
+            dot.className = 'roadmap-dot r-' + r;
+            dot.textContent = r === 'dragon' ? 'D' : r === 'tiger' ? 'T' : '=';
+            container.appendChild(dot);
+        }
+    }
+
+    function updatePenetration() {
+        let dealt = state.removedCards;
+        let total = state.totalCards;
+        let pct = total > 0 ? (dealt / total) * 100 : 0;
+        document.getElementById('penetrationFill').style.width = Math.min(pct, 100) + '%';
+        document.getElementById('penetrationLabel').textContent = pct.toFixed(1) + '% dealt';
+    }
+
+    // ========================================================
+    // KEYBOARD SHORTCUTS
+    // ========================================================
+
+    document.addEventListener('keydown', (e) => {
+        // Rank selection: 1-9, 0 for 10, then A, J, Q, K
+        let rankMap = {
+            '1':'A', '2':'2', '3':'3', '4':'4', '5':'5', '6':'6', '7':'7',
+            '8':'8', '9':'9', '0':'10', 'a':'A', 'j':'J', 'q':'Q', 'k':'K'
+        };
+        
+        // Suit selection
+        let suitMap = { 's':'spade', 'h':'heart', 'c':'club', 'd':'diamond' };
+
+        // If typing in an input field, ignore
+        if (e.target.tagName === 'INPUT') return;
+
+        let key = e.key.toLowerCase();
+
+        // Quick results
+        if (key === 'd' && !e.ctrlKey && !e.metaKey) { addQuickResult('dragon'); return; }
+        if (key === 't' && !e.ctrlKey && !e.metaKey) { addQuickResult('tiger'); return; }
+        if (key === ' ' ) { e.preventDefault(); addQuickResult('tie'); return; }
+
+        // Select dragon rank (shift+key)
+        if (e.shiftKey && rankMap[key]) {
+            selectDragonRank(rankMap[key]);
+            e.preventDefault();
+            return;
+        }
+
+        // Select tiger rank (ctrl+key)
+        if (e.ctrlKey && rankMap[key]) {
+            selectTigerRank(rankMap[key]);
+            e.preventDefault();
+            return;
+        }
+
+        // Suit selection (alt+key for dragon, just key for tiger)
+        if (e.altKey && suitMap[key]) {
+            selectDragonSuit(suitMap[key]);
+            e.preventDefault();
+            return;
+        }
+        if (suitMap[key] && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+            selectTigerSuit(suitMap[key]);
+            e.preventDefault();
+            return;
+        }
+
+        // Enter to commit
+        if (key === 'enter' && state.dragonRank && state.dragonSuit && state.tigerRank && state.tigerSuit) {
+            e.preventDefault();
+            commitResult('auto');
+            return;
+        }
+
+        // Undo: Ctrl+Z
+        if (key === 'z' && e.ctrlKey) {
+            e.preventDefault();
+            undoLastCommit();
+            return;
+        }
+
+        // Clear: Escape
+        if (key === 'escape') {
+            clearSelections();
+            return;
+        }
+    });
+
+    // ========================================================
+    // INPUT EVENT BINDING
+    // ========================================================
+
+    // Dragon rank buttons
+    document.querySelectorAll('#dragonRankSelector .rank-btn').forEach(btn => {
+        btn.addEventListener('click', () => selectDragonRank(btn.dataset.rank));
+    });
+    // Dragon suit buttons
+    document.querySelectorAll('#dragonSuitSelector .suit-btn').forEach(btn => {
+        btn.addEventListener('click', () => selectDragonSuit(btn.dataset.suit));
+    });
+    // Tiger rank buttons
+    document.querySelectorAll('#tigerRankSelector .rank-btn').forEach(btn => {
+        btn.addEventListener('click', () => selectTigerRank(btn.dataset.rank));
+    });
+    // Tiger suit buttons
+    document.querySelectorAll('#tigerSuitSelector .suit-btn').forEach(btn => {
+        btn.addEventListener('click', () => selectTigerSuit(btn.dataset.suit));
+    });
+
+    // ========================================================
+    // LIVE STATUS (Simulated)
+    // ========================================================
+
+    // Toggle live status indicator on click (for demo)
+    document.getElementById('liveStatus').addEventListener('click', function() {
+        let isOnline = this.classList.contains('online');
+        if (isOnline) {
+            this.classList.remove('online');
+            this.classList.add('offline');
+            document.getElementById('liveStatusText').textContent = 'OFFLINE';
+        } else {
+            this.classList.remove('offline');
+            this.classList.add('online');
+            document.getElementById('liveStatusText').textContent = 'LIVE';
+        }
+    });
+
+    // ========================================================
+    // INITIALIZE
+    // ========================================================
+
+    initShoe(6);
+</script>
+</body>
+</html>
+
